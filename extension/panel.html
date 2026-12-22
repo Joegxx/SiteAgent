@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SiteAgent · 对话</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <span id="avatar" class="avatar"></span>
+      <div class="identity">
+        <strong id="name">本站专家</strong>
+        <label id="picker" hidden
+          ><select id="agent" aria-label="切换本站专家"></select
+          ><span id="chevron"></span
+        ></label>
+      </div>
+      <button id="options" aria-label="插件选项" title="插件选项">选项</button>
+      <button id="fresh" class="icon" aria-label="新对话" title="新对话" disabled></button>
+    </header>
+    <main id="stream">
+      <section id="welcome" hidden>
+        <div id="hero" class="avatar"></div>
+        <h1 id="headline"></h1>
+        <p id="intro"></p>
+        <p id="greeting"></p>
+        <div id="questions"></div>
+      </section>
+      <section id="empty" hidden>
+        <img src="bridge.svg" alt="" />
+        <h1 id="emptyTitle"></h1>
+        <p id="emptyText"></p>
+        <button id="retry" hidden>重新读取页面</button>
+      </section>
+      <div id="messages" role="log" aria-label="对话历史" aria-live="polite"></div>
+    </main>
+    <footer>
+      <div id="target"></div>
+      <p id="status" role="status" hidden></p>
+      <details id="pageData" hidden>
+        <summary><span id="toggle"></span>页面参数 <span id="count"></span></summary>
+        <dl id="pageFields"></dl>
+      </details>
+      <details id="opening" hidden>
+        <summary>首轮提示词</summary>
+        <div id="openingText"></div>
+      </details>
+      <div id="composer">
+        <div id="quote" hidden>
+          <div>
+            <small>引用网页选文</small>
+            <p id="quoted"></p>
+          </div>
+          <button id="unquote" class="icon" title="移除引用" aria-label="移除引用"></button>
+        </div>
+        <textarea
+          id="text"
+          rows="2"
+          aria-label="提问"
+          placeholder="有什么想问的？"
+          maxlength="6000"
+          disabled
+          spellcheck="false"
+        ></textarea>
+        <div class="actions">
+          <small id="hotkey"></small><button id="send" aria-label="发送" title="发送" disabled></button>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="panel.mjs"></script>
+  </body>
+</html>

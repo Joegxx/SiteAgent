@@ -1,0 +1,8 @@
+SiteAgent
+
+SiteAgent is distributed under the Apache License, Version 2.0.
+See LICENSE for the full terms.
+
+This distribution includes Marked 17.0.5 (https://github.com/markedjs/marked).
+Marked retains its MIT license. Its copyright, license and additional Markdown
+notices are included in marked-LICENSE.md alongside marked.mjs.

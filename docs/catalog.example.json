@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "agents": [
+    {
+      "id": "docs_guide",
+      "name": "Docs guide",
+      "task": "Explain the selected text using the document ID. State any uncertainty.",
+      "connection": {
+        "kind": "openai-chat",
+        "url": "https://ai.example.org/v1/chat/completions",
+        "model": "example-model",
+        "stream": true,
+        "auth": "bearer"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "docs",
+      "title": "Documentation",
+      "host": "docs.example.com",
+      "path": "/",
+      "priority": 50,
+      "enabled": true,
+      "agents": [
+        "docs_guide"
+      ],
+      "floating": true,
+      "params": [
+        {
+          "kind": "url",
+          "source": "doc",
+          "name": "doc_id",
+          "format": "id",
+          "required": true
+        }
+      ],
+      "sessionKeys": [
+        "doc_id"
+      ],
+      "initialPrompt": "Explain document {{doc_id}}. Focus on {{question}}."
+    }
+  ]
+}

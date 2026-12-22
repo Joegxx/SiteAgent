@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="为网页配置默认和可选 Agent，预演划词路由，并直接同步到浏览器扩展。" />
+    <title>SiteAgent · 站点与专家</title>
+    <link rel="icon" href="bridge.svg" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div id="gate" hidden>
+      <select class="language" aria-label="Language / 语言"></select>
+      <img src="bridge.svg" width="54" alt="" />
+      <h1>SiteAgent 配置中心</h1>
+      <p id="gateText" role="status">输入管理员令牌以查看、预演和发布配置。</p>
+      <form id="login">
+        <input
+          type="password"
+          id="adminToken"
+          placeholder="管理员令牌"
+          aria-label="管理员令牌"
+          required
+          autocomplete="off"
+        />
+        <button class="dark full" id="enter">进入配置中心</button>
+      </form>
+    </div>
+    <div id="workspace" hidden>
+      <header>
+        <div class="wrap bar">
+          <div class="brand">
+            <img class="logo" alt="" src="bridge.svg" /><b>SiteAgent</b><span id="modeName">配置中心</span>
+          </div>
+          <div id="pages" hidden>
+            <button data-page="catalog">站点与专家</button>
+            <button data-page="connections">连接与凭据</button>
+            <button data-page="preferences">偏好设置</button>
+          </div>
+          <div class="actions">
+            <select class="language" aria-label="Language / 语言"></select
+            ><span id="syncInfo" class="muted"></span
+            ><button id="publishDraft" class="dark" disabled>核对并发布</button>
+            <button id="logout" hidden>退出</button>
+          </div>
+        </div>
+      </header>
+      <main class="wrap" id="catalog">
+        <div class="intro">
+          <div>
+            <h1>站点与专家</h1>
+            <p id="lead"></p>
+          </div>
+          <button id="retention" class="historyCap">对话保留上限</button>
+        </div>
+        <div class="layout">
+          <div>
+            <section id="board">
+              <nav>
+                <div>
+                  <button class="tab active" id="rules">站点规则 <small id="nr"></small></button
+                  ><button class="tab" id="agents">Agent 目录 <small id="na"></small></button>
+                </div>
+                <div class="tools">
+                  <button id="templates">站点模板</button><button id="add">＋ 新建规则</button>
+                </div>
+              </nav>
+              <div id="catalogScope" hidden>
+                <span id="sourceSummary"></span>
+                <label class="check"><input id="localOnly" type="checkbox" />仅编辑本地配置</label>
+              </div>
+              <div id="list"></div>
+            </section>
+            <div id="hints"></div>
+          </div>
+          <aside>
+            <div class="asidehead">
+              <div class="split">
+                <h2>匹配预演</h2>
+                <span class="badge"><i></i> 仅本机</span>
+              </div>
+              <p>选择规则或输入测试网址，核对专家与参数。</p>
+            </div>
+            <div class="asidebody">
+              <label for="url">测试网址</label
+              ><input id="url" type="url" spellcheck="false" value="https://docs.example.com/guide" />
+              <div id="quick"></div>
+              <div id="simulated"></div>
+              <div id="route" aria-live="polite"></div>
+              <div id="try">
+                <div class="split">
+                  <label for="sample">示例选文</label><span class="muted">请使用虚构数据</span>
+                </div>
+                <textarea id="sample" rows="3" maxlength="6000" spellcheck="false">
+请用一句话概括这段文档。</textarea
+                >
+                <label for="testQuestion">示例问题（可选）</label
+                ><input id="testQuestion" maxlength="6000" autocomplete="off" />
+                <label class="check"><input id="followup" type="checkbox" />模拟追问</label>
+                <button id="inspect" class="dark full">
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 12C4 8 7 5 12 5s8 3 10 7c-2 4-5 7-10 7S4 16 2 12Z" />
+                    <circle cx="12" cy="12" r="3" /></svg
+                  >预览发送内容
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <footer>
+          <span id="linkStatus"></span>
+          <div class="actions">
+            <button id="export">导出配置</button> <button id="import">导入配置</button
+            ><input type="file" accept=".json,application/json" id="file" hidden />
+            <button id="restore" class="flat">放弃修改</button>
+          </div>
+        </footer>
+      </main>
+      <main class="wrap settings" id="connections" hidden>
+        <div class="intro">
+          <div>
+            <h1>连接与凭据</h1>
+            <p>管理多个配置中心，分别授权要调用的 Agent。</p>
+          </div>
+        </div>
+        <section id="sources">
+          <div class="split">
+            <h2>配置来源</h2>
+            <div class="controls">
+              <button id="refresh">全部同步</button
+              ><button class="dark" id="addCenter">＋ 添加配置中心</button>
+            </div>
+          </div>
+          <p>本地始终启用。权重越高越优先，同权重本地优先，远程按添加顺序。每小时自动同步。</p>
+          <div id="centers"></div>
+          <form id="connect" hidden autocomplete="off">
+            <h3 id="formTitle">添加配置中心</h3>
+            <div class="sourceGrid">
+              <label>名称<input id="centerName" maxlength="60" placeholder="默认使用主机名" /></label>
+              <label
+                >权重<input id="centerWeight" min="0" max="999" type="number" value="100" required
+              /></label>
+              <label>配置中心协议<select id="centerKind"></select></label>
+              <label
+                >配置中心地址<input
+                  type="url"
+                  id="center"
+                  placeholder="http://127.0.0.1:8787/"
+                  required
+                  spellcheck="false"
+              /></label>
+            </div>
+            <div id="registryParams" class="sourceGrid"></div>
+            <small id="registryHelp"></small>
+            <code id="resolvedUrl" dir="ltr"></code>
+            <div class="sourceGrid">
+              <label>认证方式<select id="readerAuth"></select></label>
+              <label id="readerField"
+                >读取凭据<input
+                  type="password"
+                  id="reader"
+                  autocomplete="new-password"
+                  maxlength="4096"
+                  placeholder="只输入读取凭据"
+              /></label>
+            </div>
+            <div class="split">
+              <strong>自定义请求头</strong
+              ><button type="button" class="flat" id="addHeader">＋ 添加请求头</button>
+            </div>
+            <div id="headers"></div>
+            <small>读取凭据和请求头仅保留在本次浏览器会话，只发往上方配置地址。请勿使用管理员令牌。</small>
+            <p id="registryError" role="alert" hidden></p>
+            <div class="controls">
+              <button class="dark" id="link">连接并同步</button
+              ><button type="button" id="cancelCenter">取消</button>
+            </div>
+          </form>
+        </section>
+        <section>
+          <h2>Agent 授权</h2>
+          <p>
+            请先核对完整地址。访问密钥和读取令牌只在当前浏览器会话保留，关闭浏览器或重载插件后须重新授权。请使用个人短期令牌或自己的网关。
+          </p>
+          <div id="bindings"></div>
+        </section>
+      </main>
+      <main class="wrap settings" id="preferences" hidden>
+        <div class="intro">
+          <div>
+            <h1>偏好设置</h1>
+            <p>设置仅对当前浏览器生效。</p>
+          </div>
+        </div>
+        <section>
+          <h2>侧栏对话</h2>
+          <div class="group">
+            <label
+              >发送快捷键<select id="shortcut">
+                <option value="enter">Enter 发送</option>
+                <option value="mod">⌘ / Ctrl + Enter 发送</option>
+              </select></label
+            >
+            <label
+              >对话字号<select id="size">
+                <option value="13">小 · 13 px</option>
+                <option value="14">默认 · 14 px</option>
+                <option value="16">大 · 16 px</option>
+                <option value="18">特大 · 18 px</option>
+              </select></label
+            >
+            <label
+              >侧栏主题<select id="theme">
+                <option value="auto">跟随系统</option>
+                <option value="light">浅色</option>
+                <option value="dark">深色</option>
+              </select></label
+            >
+          </div>
+        </section>
+        <section>
+          <div class="split">
+            <h2>站点划词</h2>
+            <label class="check"><input type="checkbox" id="enableFloat" />开启划词入口</label>
+          </div>
+          <p>为具体网站授予划词权限。禁用规则仍然生效，也可以直接从工具栏或右键菜单提问。</p>
+          <form id="addSite" class="actions">
+            <input
+              id="origin"
+              placeholder="https://docs.example.com"
+              aria-label="网站地址"
+              required
+              autocomplete="off"
+            /><button>授权站点</button>
+          </form>
+          <div id="permissions"></div>
+        </section>
+        <section>
+          <h2>历史与隐私</h2>
+          <p id="usage"></p>
+          <p id="cap"></p>
+          <div class="group">
+            <label>对话数<input type="number" id="chats" min="1" step="1" /></label>
+            <label>每个对话的轮数<input type="number" id="turns" min="1" step="1" /></label>
+            <label>总容量（KB）<input type="number" id="kb" min="64" step="1" /></label>
+          </div>
+          <div class="actions">
+            <button id="saveLimits" class="dark">保存上限</button
+            ><button id="defaultLimits">跟随配置</button> <button id="clear" class="danger">清除对话</button>
+          </div>
+          <p>调低上限将清理较早的记录。关闭网页或浏览器会清除相应对话，远程服务保留的历史由服务方管理。</p>
+        </section>
+      </main>
+      <dialog id="modal">
+        <div class="split dhead">
+          <h2 id="title"></h2>
+          <button type="button" id="close" aria-label="关闭">×</button>
+        </div>
+        <form id="editor">
+          <div id="fields"></div>
+          <p id="error" role="alert"></p>
+          <div id="savebar">
+            <button type="button" id="remove" class="danger">删除</button>
+            <div class="actions">
+              <button type="button" id="cancel">取消</button><button id="save" class="dark">保存</button>
+            </div>
+          </div>
+        </form>
+      </dialog>
+      <div id="toast" role="status" hidden></div>
+    </div>
+    <script type="module" src="options.mjs"></script>
+  </body>
+</html>

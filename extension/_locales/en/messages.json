@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Ask site-specific agents using selected text and page fields. Combine local agents with multiple configuration centers."
+  },
+  "title": {
+    "message": "Open SiteAgent"
+  }
+}

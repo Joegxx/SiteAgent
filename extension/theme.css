@@ -1,0 +1,124 @@
+:root {
+  color-scheme: light;
+  --bg: #fff;
+  --canvas: #f6f8fc;
+  --text: #192641;
+  --sub: #64728b;
+  --line: #e2e8f2;
+  --blue: #215ce6;
+  --brand: #285ff0;
+  --tint: #edf4ff;
+  --hover: #f3f7ff;
+  --warn: #ad3e1b;
+  --code: #f4f6fa;
+  --shadow: 0 3px 14px rgb(24 56 112 / 0.055);
+  --chat-size: 14px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141922;
+  --canvas: #10141c;
+  --text: #e5edff;
+  --sub: #a0b2ce;
+  --line: #2c384b;
+  --blue: #8ab3ff;
+  --brand: #396fff;
+  --tint: #1c3156;
+  --hover: #1d2a41;
+  --warn: #ffac91;
+  --code: #202a3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #141922;
+    --canvas: #10141c;
+    --text: #e5edff;
+    --sub: #a0b2ce;
+    --line: #2c384b;
+    --blue: #8ab3ff;
+    --brand: #396fff;
+    --tint: #1c3156;
+    --hover: #1d2a41;
+    --warn: #ffac91;
+    --code: #202a3a;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font:
+    14px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    system-ui,
+    sans-serif;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 0;
+  background: none;
+  border-radius: 9px;
+  padding: 0;
+  gap: 7px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+button:enabled:hover {
+  background: var(--hover);
+  color: var(--blue);
+}
+:focus-visible {
+  outline: 2px solid #578df6;
+  outline-offset: 2px;
+}
+svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+h1,
+h2,
+h3,
+p,
+pre,
+dl {
+  margin: 0;
+}
+small {
+  font-size: 12px;
+  color: var(--sub);
+}
+a {
+  color: var(--blue);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
