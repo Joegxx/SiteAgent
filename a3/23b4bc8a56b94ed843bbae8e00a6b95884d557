@@ -1,0 +1,106 @@
+extension/panel.css
+  s_794d4f08e31ffb::t_f7dfc1a9a7e9e7 350-352
+extension/routes.mjs
+  s_794d4f08e31ffb::t_7ff4f1644033f1 3-14,51-55
+  s_794d4f08e31ffb::t_8ea425f2be8517 50
+  s_794d4f08e31ffb::t_fed87f64b5a15d 140,160-163,165-166,168-178,202-209,213,215,220,224-226,243,281-283,305,318,381,386,388,417-423,439-440,444-445
+  s_794d4f08e31ffb::t_f7dfc1a9a7e9e7 382-385,387,471
+  s_e8ff84e9600e68::t_aba9da93e160a8 2,84,87-95,126-135,139,473,482,492-505,513,516,522-526,532-746,750-760,767,769-772,797-820,822,826-834
+extension/threads.mjs
+  s_9302751bb4ebc7::t_715fe24b166045 94-97,100
+  s_794d4f08e31ffb::t_11af84099c71ff 102,114,138
+  s_794d4f08e31ffb::t_9af946e8794f2f 83-84
+  s_794d4f08e31ffb::t_8ea425f2be8517 110-111,115-118,148,154,157-158
+  s_e8ff84e9600e68::t_8383a97660ddfd 2,13,38,41,43-47,58,88-91,98-99,101,112-113,125-131,146-147,149-153,155-156,159-160
+extension/options.mjs
+  s_794d4f08e31ffb::t_9af946e8794f2f 233,273-276,279,284,298
+  s_794d4f08e31ffb::t_a8337c398f31e7 285-289
+extension/editor.mjs
+  s_794d4f08e31ffb::t_a8337c398f31e7 980-981,984-987,1003-1004
+  s_794d4f08e31ffb::t_f7dfc1a9a7e9e7 4,273,281
+  s_794d4f08e31ffb::t_fba4a095d887f0 59,62,76,78,115
+extension/standard-agent-schema.mjs
+  s_794d4f08e31ffb::t_8ea425f2be8517 41
+  s_e8ff84e9600e68::t_65dad6b75abdc8 5-6,10-40
+extension/panel.mjs
+  s_9302751bb4ebc7::t_715fe24b166045 864-865
+  s_794d4f08e31ffb::t_8ea425f2be8517 107,275,397-399,403,552-553,562-563,778-779,870-871
+  s_794d4f08e31ffb::t_fed87f64b5a15d 291-294,296-297,315-316,330-335,337,382,456,801-804,906
+  s_794d4f08e31ffb::t_7ff4f1644033f1 108-110,554-561,861-863,867-869
+  s_794d4f08e31ffb::t_11af84099c71ff 115,866
+  s_794d4f08e31ffb::t_f7dfc1a9a7e9e7 172
+  s_794d4f08e31ffb::t_a8337c398f31e7 487-495,506-514,530-532,688-692
+  s_794d4f08e31ffb::t_9c2e58d341a43f 3-8,12-16,39-40,349,360,402,406,411,415,420,426,429,435,470-478,482-483,486,496-505,515-518,583,587-588,601-615,618-619,652,656,683-684,686-687,693,703,708-712,714-718,723-724,852,889,903,910
+  s_794d4f08e31ffb::t_fb066250dd91e8 644
+  s_e8ff84e9600e68::t_fbb525fa85b9d4 9-11,46,60-70,87,92-98,104,119-120,270,288-290,364-379,444-445,479-481,484-485,565-567,620-643,648,766,781,785,820-828,831-851,855-860,874
+tests/site.test.mjs
+  s_794d4f08e31ffb::t_f7dfc1a9a7e9e7 84-92
+extension/background.mjs
+  s_794d4f08e31ffb::t_9af946e8794f2f 47-50,52
+  s_794d4f08e31ffb::t_a8337c398f31e7 191-194,196
+  s_794d4f08e31ffb::t_7ff4f1644033f1 186-189,198-200
+  s_794d4f08e31ffb::t_b5a55def221064 17-19
+  s_794d4f08e31ffb::t_8ea425f2be8517 190
+extension/labels.mjs
+  s_794d4f08e31ffb::t_8ea425f2be8517 3
+extension/agent-schema.mjs
+  s_e8ff84e9600e68::t_d8b12729d47647 2
+extension/catalog.mjs
+  s_e8ff84e9600e68::t_65e677de96c5cb 1,67
+extension/context-engine.mjs
+  s_e8ff84e9600e68::t_1db5a7cb41e7a1 1-446
+extension/context-schema.mjs
+  s_e8ff84e9600e68::t_ecf49ad99b6e49 1-241
+extension/dom.mjs
+  s_e8ff84e9600e68::t_d7420c0599e5f3 191-194
+extension/en.mjs
+  s_e8ff84e9600e68::t_e27ff93b433cd2 1
+extension/extraction.mjs
+  s_e8ff84e9600e68::t_bb825e0622f20c 1-66
+extension/quote-preview.mjs
+  s_e8ff84e9600e68::t_6c2d8e7fd5f127 1-102
+extension/selection-context.mjs
+  s_e8ff84e9600e68::t_be664911d07d67 1-38
+extension/standard-platform.mjs
+  s_e8ff84e9600e68::t_d9dd7434e52f92 1-2,14-15,19
+extension/task-context.mjs
+  s_e8ff84e9600e68::t_470645a4e5e0de 1-31
+extension/task-mode.mjs
+  s_e8ff84e9600e68::t_23a5416532faa1 1-73
+extension/turn-timeout.mjs
+  s_e8ff84e9600e68::t_73ba4148696da4 1-47
+extension/watch-elements.mjs
+  s_e8ff84e9600e68::t_ddeaa72f790d88 1-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "a323b4bc8a56b94ed843bbae8e00a6b95884d557",
+  "prompts": {},
+  "sessions": {
+    "s_794d4f08e31ffb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c42-4ab6-73a3-b1d9-d1cc9fc07c02",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Joegxx <30525221+Joegxx@users.noreply.github.com>"
+    },
+    "s_9302751bb4ebc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a29c42-4ab6-73a3-b1d9-d1cc9fc07c02",
+        "model": "unknown"
+      },
+      "human_author": "Joegxx <30525221+Joegxx@users.noreply.github.com>"
+    },
+    "s_e8ff84e9600e68": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bcc1-bc9d-75c2-88f0-312cd7b1b6a9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Joegxx <30525221+Joegxx@users.noreply.github.com>"
+    }
+  }
+}
