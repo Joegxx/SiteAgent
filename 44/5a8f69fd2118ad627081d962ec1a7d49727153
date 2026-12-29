@@ -1,0 +1,71 @@
+README.md
+  s_e8ff84e9600e68::t_cd8355109cae25 13-20,177
+README.zh-CN.md
+  s_e8ff84e9600e68::t_25ae37d373634c 11-18,176-178,190
+docs/privacy.html
+  s_e8ff84e9600e68::t_1f317a54a8c1b1 38,54,56-57,59,69,85,87-88,90
+extension/background.mjs
+  s_e8ff84e9600e68::t_d6cb179d26595e 148,151,219,222
+extension/common-en.mjs
+  s_e8ff84e9600e68::t_21fd7722cc7287 2-9
+extension/context-editor.mjs
+  s_e8ff84e9600e68::t_d5ddbc334f5b57 51,174-177
+extension/editor.mjs
+  s_e8ff84e9600e68::t_f4f6a2ca73605f 291,713,726-739,772-779
+extension/extraction.mjs
+  s_e8ff84e9600e68::t_4dbb63bc1c0fa1 67-91
+extension/history-chat.mjs
+  s_e8ff84e9600e68::t_6ea1b8c2dcc1e2 1-197
+extension/history-menu.mjs
+  s_e8ff84e9600e68::t_88012e856d970a 1-197
+extension/history-store.mjs
+  s_e8ff84e9600e68::t_43a58200f1f94e 1-233
+extension/history.css
+  s_e8ff84e9600e68::t_7c98c1a8e87d2d 1-438
+extension/history.html
+  s_e8ff84e9600e68::t_e369ff82d4b01b 1-70
+extension/history.mjs
+  s_e8ff84e9600e68::t_1e2bac78d27fa1 1-381
+extension/manifest.json
+  s_e8ff84e9600e68::t_60736133c93c75 5
+extension/options.mjs
+  s_e8ff84e9600e68::t_6d815a146d863e 1,12,29,235-237,288-289,292,303,315
+extension/panel.mjs
+  s_e8ff84e9600e68::t_d856d3966dc910 20,38-41,276,371,378,436,554,556,645-649,653,657,691,836,868
+extension/routes.mjs
+  s_e8ff84e9600e68::t_2ac45359a52bbf 402-422,490
+extension/standard-agent-schema.mjs
+  s_e8ff84e9600e68::t_4e80b9b02ae312 5,25,27,29,36
+extension/standard-platform.mjs
+  s_e8ff84e9600e68::t_6e591d67d722fb 11-22,26-28
+extension/threads.mjs
+  s_e8ff84e9600e68::t_ddc9ea4ea114e8 79-97,102,106-109
+package.json
+  s_e8ff84e9600e68::t_5b947cc2348c01 3,11
+scripts/package.mjs
+  s_e8ff84e9600e68::t_404b354be94a48 1,44-45,59
+scripts/shared-runtime.mjs
+  s_e8ff84e9600e68::t_ce3f85b3a5d683 3,12-13,50-53,66-74
+tests/config.test.mjs
+  s_e8ff84e9600e68::t_52b127ad0bfe26 2,190-192,211-220
+tests/history-browser.cjs
+  s_e8ff84e9600e68::t_db410aa2aa3495 1-172
+tests/history.test.mjs
+  s_e8ff84e9600e68::t_36037b64725d10 1-228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "445a8f69fd2118ad627081d962ec1a7d49727153",
+  "prompts": {},
+  "sessions": {
+    "s_e8ff84e9600e68": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bcc1-bc9d-75c2-88f0-312cd7b1b6a9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Joegxx <30525221+Joegxx@users.noreply.github.com>"
+    }
+  }
+}
