@@ -230,7 +230,7 @@ $('addSite').onsubmit = async (e) => {
 }
 const capKeys = ['chats', 'turns', 'kb']
 async function usage() {
-  const { threads = [] } = await chrome.storage.session.get('threads')
+  const { threads = [] } = await (platform.localHistory ? local : session).get('threads')
   $('usage').textContent =
     tr('当前 ') +
     threads.length +
@@ -270,16 +270,23 @@ $('saveLimits').onclick = () => {
   for (const key of capKeys) {
     const field = $(key)
     field.required = true
-    if (!field.reportValidity()) return
+    if (!field.reportValidity()) {
+      tip(field.validationMessage)
+      return
+    }
     values[key] = field.valueAsNumber
   }
-  applyLimits(values)
+  applyLimits(values).catch(() => tip(tr('操作未完成，请重试。')))
 }
 $('defaultLimits').onclick = () => applyLimits(null)
 const clear = () => chrome.runtime.sendMessage({ kind: 'history', action: 'clear' })
 $('clear').onclick = async () => {
-  if (!confirm(tr('清除所有标签页中的专家对话和临时引用？'))) return
-  tip((await clear())?.ok ? tr('已清除本机临时对话。') : tr('未能清除对话，请重试。'))
+  if (!confirm(platform.localHistory?.clearPrompt || tr('清除所有标签页中的专家对话和临时引用？'))) return
+  tip(
+    (await clear())?.ok
+      ? platform.localHistory?.cleared || tr('已清除本机临时对话。')
+      : tr('未能清除对话，请重试。'),
+  )
 }
 
 renderSettings((await local.get('preferences')).preferences)
@@ -288,7 +295,7 @@ $('workspace').hidden = false
 $('pages').hidden = false
 navigate()
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area === 'session' && changes.threads) usage()
+  if (area === (platform.localHistory ? 'local' : 'session') && changes.threads) usage()
   if (area !== 'local') return
   if (changes.preferences) renderSettings(changes.preferences.newValue)
   if (changes.preferences || changes.floatPrefs) updateSites()

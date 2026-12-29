@@ -187,7 +187,7 @@ test('Only granted sites with matching float policy are injected', () => {
 })
 
 test('shared modules use static entry points, with the local and multi-center adapter as default', async () => {
-  assert.equal(adapterVersion, 2)
+  assert.equal(adapterVersion, 5)
   assert.equal(platform.storageKey, 'profile')
   assert.equal(platform.picker, true)
   assert(Object.isFrozen(platform))

@@ -1,3 +1,5 @@
+import { taskDefault } from './standard-agent-schema.mjs'
+import { watchPage } from './watch-elements.mjs'
 // Static entry point. An alternate distribution supplies its own implementation
 // when packaging. Web pages and remote snapshots cannot select an adapter.
 import { tr } from './i18n.mjs'
@@ -9,9 +11,12 @@ import { execute, historyMessages } from './protocols.mjs'
 export const platform = Object.freeze({
   storageKey: 'profile',
   picker: true,
+  // Some servers answer without returning a reusable conversation identifier.
+  needsTask: (agent, sessionId) => !agent.taskMode && !sessionId && taskDefault(agent) === 'first',
   threadIdentity: (_agent, c) => [c.kind, c.url, c.model, c.auth],
   activeConfig,
   inspectPage,
+  watchPage,
   onAlarm: () => synchronize({ force: true }),
   control(message, sender, options) {
     if (!options) return

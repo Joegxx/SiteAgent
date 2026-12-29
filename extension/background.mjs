@@ -1,16 +1,22 @@
 import { sourcesChanged } from './sources.mjs'
-import { tr, loadLanguage, setLanguage } from './i18n.mjs'
+import { tr, language, loadLanguage, setLanguage } from './i18n.mjs'
 import { pickElement } from './dom.mjs'
 import { stateFor, reconcile } from './floating.mjs'
 import { schedule, alarm, synchronize } from './sync.mjs'
 import { platform } from './platform.mjs'
 import { archive } from './threads.mjs'
-import { hasSecret, scrub } from './routes.mjs'
+import { hasSecret, scrub, cleanSelectionContext, credentialSelection } from './routes.mjs'
+import { readSelectionContext } from './selection-context.mjs'
+import { recordTemplate } from './context-schema.mjs'
 const loaded = loadLanguage(platform.defaultLanguage)
+platform.initialize?.()
 const offers = new Map()
 const ttl = 20000
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
 chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+// An unpacked extension can start without a browser startup event. Discard
+// resumable bindings for tabs that no longer exist, including after a crash.
+if (platform.localHistory) archive({ action: 'sweep' })
 schedule()
 platform.schedule?.()
 function refreshScripts() {
@@ -38,8 +44,12 @@ chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === alarm) platform.onAlarm()
   else platform.extraAlarm?.(a.name)
 })
-chrome.runtime.onStartup.addListener(startup)
+chrome.runtime.onStartup.addListener(() => {
+  if (platform.localHistory) archive({ action: 'restart' })
+  startup()
+})
 chrome.runtime.onInstalled.addListener(() => {
+  if (platform.localHistory) archive({ action: 'recover' })
   platform.onInstall?.()
   startup()
   loaded.then(menus)
@@ -71,7 +81,7 @@ function show(tab) {
     chrome.action.setBadgeText({ tabId: tab.id, text: '!' }).catch(() => {})
   })
 }
-async function offer(tab, raw, text, warning = '', source = 'menu') {
+async function offer(tab, raw, text, warning = '', source = 'menu', frame, pick) {
   await loaded
   const entry = { expires: Date.now() + ttl, raw: '', text: '', warning }
   offers.set(tab.id, entry)
@@ -82,9 +92,10 @@ async function offer(tab, raw, text, warning = '', source = 'menu') {
     if (source === 'float') {
       const live = await chrome.tabs.get(tab.id)
       if (!live.active || !live.url || new URL(live.url).origin !== url.origin) throw Error()
+      if (frame !== undefined && live.url !== raw) throw Error()
       raw = live.url
     }
-    const { page, floating } = await stateFor(raw, tab.id)
+    const { page, floating, rule } = await stateFor(raw, tab.id, frame)
     if (source === 'float' && !floating) throw Error()
     if (offers.get(tab.id) !== entry) return
     Object.assign(entry, page)
@@ -93,7 +104,23 @@ async function offer(tab, raw, text, warning = '', source = 'menu') {
     else if (!page.ids.length) entry.warning = tr('此页面没有可用的专家，未读取选文到侧栏。')
     else if (hasSecret(text)) entry.warning = tr('选文可能包含凭据，请移除后再试。')
     else if (text.length > 6000) entry.warning = tr('选文超过 6000 个字符，请缩小选区。')
-    else if (!warning) entry.text = scrub(text.trim())
+    else if (!warning) {
+      const selected = text.trim()
+      const context = await readSelectionContext(tab.id, raw, page, selected, rule, '', frame, pick).catch(
+        () => null,
+      )
+      if (credentialSelection({ ...context, selected })) {
+        entry.warning = tr('选文来自凭据字段，已阻止引用。')
+      } else {
+        entry.text = scrub(selected)
+        if (context)
+          entry.context = cleanSelectionContext(
+            entry.text,
+            { ...context, selected, include: false },
+            rule?.context?.template,
+          )
+      }
+    }
   } catch {
     entry.warning = tr('此页面不支持安全读取，请在普通网页选中文字。')
   }
@@ -156,9 +183,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     )
     return true
   }
-  if (message.kind === 'history' && (panel || (options && ['clear', 'prune'].includes(message.action)))) {
+  const viewer =
+    platform.localHistory &&
+    sender.frameId === 0 &&
+    Number.isInteger(sender.tab?.id) &&
+    sender.url?.split('#')[0] === chrome.runtime.getURL('history.html')
+  if (
+    message.kind === 'history' &&
+    ((panel && ['load', 'save', 'new'].includes(message.action)) ||
+      (options && ['clear', 'prune'].includes(message.action)) ||
+      (viewer && ['delete', 'clear', 'sweep', 'follow', 'recover-owner'].includes(message.action)))
+  ) {
     if (message.action === 'clear') offers.clear()
-    archive(message).then(reply, () => reply({ ok: false }))
+    archive(viewer ? { ...message, viewerTab: sender.tab.id } : message).then(reply, () =>
+      reply({ ok: false }),
+    )
     return true
   }
   if (message.kind === 'seen' && (panel || options)) {
@@ -178,7 +217,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         )
           return false
         await loaded
-        return (await stateFor(tab.url)).floating && (platform.menuTitle?.() || tr('用 SiteAgent 提问'))
+        const { floating, rule } = await stateFor(tab.url, undefined, message.frame)
+        if (!floating) return false
+        const title = platform.menuTitle?.() || tr('用 SiteAgent 提问')
+        const template = rule.context?.template
+        return recordTemplate(template) ? { title, region: template.region } : title
       })
       .then(reply, () => reply(false))
     return true
@@ -211,8 +254,16 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     sender.frameId === 0 &&
     typeof message.text === 'string'
   ) {
+    // sender.url can predate pushState. Pin embedded quotes to the top tab at click time.
+    let raw = sender.url
+    if (message.frame !== undefined) {
+      if (!sender.tab.url || !sender.url) return
+      const live = new URL(sender.tab.url)
+      if (live.origin !== new URL(sender.url).origin || live.pathname !== message.path) return
+      raw = sender.tab.url
+    }
     show(sender.tab)
-    offer(sender.tab, sender.url, message.text, '', 'float')
+    offer(sender.tab, raw, message.text, '', 'float', message.frame, message.pick)
   }
 })
 chrome.tabs.onRemoved.addListener((id) => {

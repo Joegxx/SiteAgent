@@ -1,5 +1,5 @@
 import { readSources } from './sources.mjs'
-import { scopeField, defaultRetention, retentionRanges } from './routes.mjs'
+import { matchingPath, parts, scopeField, defaultRetention, retentionRanges } from './routes.mjs'
 import { platform } from './platform.mjs'
 // The business session, Chrome tab and remote conversation have distinct lifetimes.
 export function scopeFor(tabId, page, rule) {
@@ -10,6 +10,7 @@ export function scopeFor(tabId, page, rule) {
     tabId,
     source,
     rule.id,
+    ...(rule.isolatePaths ? [matchingPath(rule, parts(page.raw).path)] : []),
     ...(rule.initialPrompt ? [rule.initialPrompt] : []),
     fields.map((k) => [k, page.values[k] ?? null]),
   ])
@@ -34,10 +35,16 @@ export function limits(team = defaultRetention, personal = {}) {
 }
 const encoder = new TextEncoder()
 export const byteSize = (value) => encoder.encode(JSON.stringify(value)).length
-export function compact(dialog) {
+function dialogState(dialog) {
   return {
     ...(dialog.started ? { started: true } : {}),
+    ...(dialog.taskContext ? { taskContext: dialog.taskContext } : {}),
     sessionId: dialog.sessionId || null,
+  }
+}
+export function compact(dialog) {
+  return {
+    ...dialogState(dialog),
     turns: dialog.turns.slice(-retentionRanges.turns[1]),
   }
 }
@@ -48,11 +55,7 @@ export function prune(rows, policy) {
   for (const entry of rows.slice(0, policy.chats)) {
     const row = {
       ...entry,
-      dialog: {
-        ...(entry.dialog.started ? { started: true } : {}),
-        sessionId: entry.dialog.sessionId || null,
-        turns: [],
-      },
+      dialog: { ...dialogState(entry.dialog), turns: [] },
     }
     const cost = byteSize(row) + (keep.length ? 1 : 0)
     if (cost > left) break
@@ -77,13 +80,26 @@ export function prune(rows, policy) {
 let pipeline = Promise.resolve()
 export function archive(message) {
   const task = async () => {
-    const storage = chrome.storage.session
+    const history = platform.localHistory
+    const storage = history ? chrome.storage.local : chrome.storage.session
     const { threads = [], historyEpoch = 0 } = await storage.get(['threads', 'historyEpoch'])
     const { action, key, tabId, scope, dialog, epoch } = message
     if (action === 'clear') {
-      await storage.set({ threads: [], historyEpoch: historyEpoch + 1 })
+      const account = history && message.viewerTab != null ? await history.currentAccount() : null
+      const kept =
+        history && message.viewerTab != null ? threads.filter((r) => !history.visibleThread(r, account)) : []
+      await storage.set({ threads: kept, historyEpoch: historyEpoch + 1 })
       return { ok: true }
     }
+    const manage = () =>
+      history.manage(storage, threads, message, {
+        scopeFor,
+        threadKey,
+        readSources,
+        activeConfig: platform.activeConfig,
+      })
+    if (history && ['close', 'restart', 'recover', 'delete', 'sweep', 'recover-owner'].includes(action))
+      return manage()
     if (action === 'close') {
       if (threads.some((x) => x.tabId === tabId))
         await storage.set({ threads: threads.filter((x) => x.tabId !== tabId) })
@@ -91,19 +107,35 @@ export function archive(message) {
     }
     const { profile, historyLimits } = await readSources(['historyLimits'])
     const policy = limits(platform.activeConfig(profile).retention, historyLimits)
+    if (history && action === 'follow') {
+      const row = threads.find((item) => item.id === message.id)
+      if (row?.owner && message.previous && !history.visibleThread(row, await history.currentAccount()))
+        return { ok: false }
+      if (!row || !history.follow(row, message, policy, byteSize)) return { ok: false }
+      const trimmed = prune([row, ...threads.filter((item) => item !== row)], policy)
+      await storage.set({ threads: trimmed })
+      return { ok: true, kept: trimmed[0]?.dialog.turns.length || 0 }
+    }
     if (action === 'prune') {
       const rows = prune(threads, policy)
       await storage.set({ threads: rows })
       return { ok: true, count: rows.length, bytes: byteSize(rows) }
     }
     if (action === 'load') {
-      const row = threads.find((x) => x.tabId === tabId && (key ? x.key === key : x.scope === scope))
+      const account = history && threads.some((r) => r.owner) ? await history.currentAccount() : undefined
+      const row = threads.find(
+        (x) =>
+          (!history || history.visibleThread(x, account)) &&
+          x.tabId === tabId &&
+          (key ? x.key === key : x.scope === scope),
+      )
       return { epoch: historyEpoch, row }
     }
     if (epoch !== historyEpoch || typeof key !== 'string' || !Number.isInteger(tabId)) return { ok: false }
     if (action === 'save' || action === 'new') {
       const alive = await chrome.tabs.get(tabId).catch(() => null)
       if (!alive) return { ok: false }
+      if (history && action === 'new') return manage()
       const row = {
         tabId,
         key,
@@ -111,7 +143,21 @@ export function archive(message) {
         agentId: message.agentId,
         dialog: action === 'new' ? { turns: [], sessionId: null } : compact(dialog),
       }
-      const trimmed = prune([row, ...threads.filter((x) => x.key !== row.key)], policy)
+      const sameThread = (item) =>
+        item.key === key && (!history || item.owner === (message.meta?.owner || message.owner))
+      if (history) {
+        const previous = threads.find(sameThread)
+        if (
+          !previous &&
+          message.meta?.owner &&
+          message.meta.owner !== (await history.currentAccount())?.owner
+        )
+          return { ok: false }
+        if (previous && message.recordId && previous.id !== message.recordId) return { ok: false }
+        if (previous?.viewerTab != null) return { ok: false }
+        await history.prepare(row, message, previous)
+      }
+      const trimmed = prune([row, ...threads.filter((x) => !sameThread(x))], policy)
       await storage.set({ threads: trimmed })
       return { ok: true, kept: trimmed[0]?.dialog.turns.length || 0 }
     }

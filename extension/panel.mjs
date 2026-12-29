@@ -1,6 +1,19 @@
 import { readSources, sourcesChanged } from './sources.mjs'
 import { tr, initPage } from './i18n.mjs'
-import { openingText, scrub, composeTurn, hasSecret } from './routes.mjs'
+import {
+  openingText,
+  scrub,
+  composeTurn,
+  isFirstTurn,
+  hasSecret,
+  resolve,
+  contextForQuote,
+  quoteValues,
+} from './routes.mjs'
+import { taskContext as compareTask } from './task-context.mjs'
+import { readSelectionContext } from './selection-context.mjs'
+import { watchTurn, timeoutMessage } from './turn-timeout.mjs'
+import { quotePreview, sentQuote } from './quote-preview.mjs'
 import { platform } from './platform.mjs'
 import { choiceLabel, sourceLabel, sameData } from './labels.mjs'
 import { bindingKey, hostAccess } from './connections.mjs'
@@ -23,11 +36,14 @@ const el = (tag, cls, text) => {
 }
 const runtime = (message) => chrome.runtime.sendMessage(message)
 const historyCall = (message) => runtime({ kind: 'history', ...message })
+const archiveKey = platform.localHistory?.key || ((key) => key)
+const archiveArea = platform.localHistory ? 'local' : 'session'
 const drafts = new Map(),
   jobs = new Map(),
   selected = new Map()
 const owner = new URLSearchParams(location.search).get('tab')
 const activeTab = owner && /^\d+$/.test(owner) ? Number(owner) : null
+let account = await platform.currentAccount?.()
 let current = null,
   winId,
   settings = prefs(),
@@ -41,6 +57,17 @@ for (const [id, glyph] of Object.entries({
   toggle: 'down',
 }))
   $(id).append(icon(glyph))
+
+const preview = quotePreview(
+  $('quote'),
+  () => current?.reference,
+  () => previewOpening(current, $('text').value.trim()),
+)
+function setQuote(d, text = '', reference = null) {
+  d.quote = text
+  d.reference = reference
+  preview.collapse()
+}
 function status(text) {
   show($('status'), text)
 }
@@ -56,36 +83,41 @@ function bottom(force = true) {
   if (force || stream.scrollHeight - stream.clientHeight - stream.scrollTop < 85)
     stream.scrollTop = stream.scrollHeight
 }
-function firstTurn(d) {
-  return (
-    d.agent.ui?.multiTurn === false ||
-    !(d.started ?? d.turns.some((turn) => !turn.pending && !turn.error && turn.answer))
-  )
-}
 function previewOpening(d, prompt) {
-  const opening = d && firstTurn(d) && d.rule.initialPrompt && !jobs.has(d.key)
+  const opening = d && isFirstTurn(d.agent, d) && d.rule.initialPrompt && !jobs.has(d.key)
   $('opening').hidden = !opening
   if (!opening) return ($('openingText').textContent = '')
   $('openingText').textContent = hasSecret(prompt)
     ? tr('输入中疑似含有凭据，请删除后再试。')
-    : openingText(d.rule, d.page.values, prompt, d.quote)
+    : openingText(
+        d.rule,
+        { ...d.page.values, ...quoteValues(d.reference) },
+        prompt,
+        d.quote,
+        platform.previewIdentity?.(d.agent, account),
+      )
 }
 function controls() {
   const job = current && jobs.get(current.key),
     busy = !!job
   const prompt = $('text').value.trim()
+  platform.drawIdentity?.(current, account)
   previewOpening(current, prompt)
   if (current && current.quote !== $('quoted').textContent) renderParams(current, false)
-  $('text').disabled = !current || busy
-  $('send').disabled = busy ? !!job.stopping : !current || (!prompt && !current.quote && $('opening').hidden)
+  $('text').disabled = !current || busy || !!current.following
+  $('send').disabled = busy
+    ? !!job.stopping
+    : !current || current.following || (!prompt && !current.quote && $('opening').hidden)
   $('send').dataset.stop = String(busy)
   $('send').title = busy ? tr('停止生成') : tr('发送')
   $('send').setAttribute('aria-label', $('send').title)
   $('send').replaceChildren(icon(busy ? 'stop' : 'send'))
-  $('fresh').disabled = busy || !current
+  $('fresh').disabled = busy || !current || !!current.following
   $('agent').disabled = busy
   $('quote').hidden = !current?.quote
   $('quoted').textContent = current?.quote || ''
+  preview.draw(current?.reference, busy || !!current?.following)
+  $('unquote').disabled = busy
   $('text').placeholder = current?.quote
     ? tr('补充问题，或直接发送选文')
     : current?.turns.length
@@ -137,6 +169,7 @@ function renderParams(d, changed) {
     $('pageFields').append(dt, el('dd', null, value || (p.required ? tr('必填') : tr('未提供'))))
   }
   $('count').textContent =
+    platform.pageSummary?.(d.rule, d.page) ||
     fields.filter((p) => (p.kind === 'selection' ? d.quote : d.page.values[p.name])).length + tr(' 项已关联')
 }
 function copyButton(turn) {
@@ -234,10 +267,12 @@ function remember() {
 function write(d, action = 'save') {
   return historyCall({
     action,
+    owner: d.owner,
     tabId: d.tabId,
     key: d.key,
     scope: d.scope,
     agentId: d.agent.id,
+    ...(platform.localHistory ? { meta: d.historyMeta, recordId: d.recordId } : {}),
     epoch: d.epoch,
     dialog: action === 'save' ? compact(d) : undefined,
   })
@@ -250,7 +285,16 @@ function write(d, action = 'save') {
 function hasChat(d) {
   return !!(d && (d.turns.length || d.sessionId || jobs.has(d.key)))
 }
+// Remember which top-level URL owns the header even during a refresh, when
+// the old observer has disconnected and there is no current dialog yet.
+let stopWatching, watchedHref
+function unwatch() {
+  stopWatching?.()
+  stopWatching = undefined
+}
 function dismiss() {
+  unwatch()
+  watchedHref = undefined
   generation++
   chrome.sidePanel.setOptions({ tabId: activeTab, enabled: false }).catch(() => {})
 }
@@ -268,6 +312,8 @@ async function reconcilePage(stamp, askFor, navigation, from) {
   if (stamp !== generation || !tab || (!tab.active && !navigation)) return
   const info = await inspect(tab, navigation, askFor)
   if (stamp !== generation) return
+  unwatch()
+  if (!info || tab.url !== watchedHref) watchedHref = undefined
   if (!info && navigation) return dismiss()
   if (!info) return empty(tr('请打开业务网页'), tr('在网页中点击扩展图标，或选中文字后点击蓝色图标。'))
   const { rule, page, choices } = info,
@@ -281,7 +327,14 @@ async function reconcilePage(stamp, askFor, navigation, from) {
     if (stamp !== generation) return
   }
   if (navigation && !entry && (page.issues.length || !choices.length)) return dismiss()
+  if (tab.active && choices.length && platform.watchPage) {
+    stopWatching = platform.watchPage({ ...info, tab }, () => {
+      if (stamp === generation) refresh(true)
+    })
+  }
+  watchedHref = stopWatching ? tab.url : undefined
   if (page.issues.length) {
+    remember()
     empty(tr('请先补全页面参数'), page.issues.join('、') + tr('。请打开完整的业务详情，再向专家提问。'))
     if (new Set(choices.map((a) => a.source)).size > 1) {
       $('picker').hidden = false
@@ -293,7 +346,7 @@ async function reconcilePage(stamp, askFor, navigation, from) {
   }
   if (!choices.length)
     return empty(tr('当前页面没有可用的专家'), entry?.warning || tr('请切换到已授权的业务页面。'))
-  const scope = scopeFor(tabId, page, rule)
+  const scope = await archiveKey(scopeFor(tabId, page, rule))
   const previous = current
   const saved = await historyCall({ action: 'load', tabId, scope })
   if (stamp !== generation) return
@@ -304,12 +357,29 @@ async function reconcilePage(stamp, askFor, navigation, from) {
     c = agent.connection
   const binding = bindingKey(page.source, agent)
   const nonce = (await chrome.storage.session.get(binding))[binding]?.nonce
-  const key = threadKey(scope, agent, c, nonce)
+  const key = await archiveKey(threadKey(scope, agent, c, nonce))
   // Check access before drawing so the first permission request stays inside the send gesture.
   const hostGranted = await chrome.permissions.contains(hostAccess(c.url))
   const restored = saved.row?.key === key ? saved : await historyCall({ action: 'load', tabId, key })
+  if (restored.row && platform.visibleThread && !platform.visibleThread(restored.row, account))
+    delete restored.row
+  // Legacy archives can still identify a changed message on the first
+  // follow-up. Use only the original approved fields, never the active page.
+  const archived = restored.row
+  if (
+    platform.localHistory &&
+    archived?.context?.values &&
+    !archived.dialog.taskContext &&
+    !isFirstTurn(agent, archived.dialog)
+  ) {
+    const { values, selection = '' } = archived.context
+    archived.dialog.taskContext = (
+      await platform.localHistory.taskContext(null, rule, values, selection, null)
+    ).next
+  }
   if (stamp !== generation) return
   const changed = previous?.key !== key
+  if (changed) remember()
   const existing = jobs.get(key)?.dialog || (!changed ? previous : null)
   const d = existing || {
     key,
@@ -324,37 +394,45 @@ async function reconcilePage(stamp, askFor, navigation, from) {
     draft: drafts.get(key)?.text || '',
     quote: '',
     ...restored.row?.dialog,
+    recordId: restored.row?.id,
+    owner: restored.row?.owner,
+    following: restored.row?.viewerTab != null,
   }
   if (navigation && !entry && !hasChat(d)) return dismiss()
-  if (!existing)
+  let interrupted = false
+  if (!existing && !d.following)
     for (const t of d.turns)
       if (t.pending) {
+        interrupted = true
         t.pending = false
         t.error = tr('上一轮接收已中断，请核对结果。')
       }
   const sameMessage = d.page && sameData(page.values, d.page.values) && d.page.raw === page.raw
-  if (!sameMessage) d.quote = ''
+  if (!sameMessage || !sameData(d.rule?.context, rule.context)) setQuote(d)
   // Switching experts keeps only the current unsent quote, never the other expert's history.
   if (
     from?.scope === scope &&
+    sameData(from.rule.context, rule.context) &&
     from.page.raw === page.raw &&
     sameData(from.page.values, page.values) &&
     !jobs.has(key)
   )
-    d.quote = from.quote
+    setQuote(d, from.quote, from.reference && { ...from.reference, include: false })
   // An explicit user switch may carry the unsent selection across centers,
   // but only after checking the old rule again. Parameters always come from the new rule.
   if (from?.quote && from.page.source !== page.source && from.href === tab.url && !jobs.has(key)) {
     const before = await inspect(tab, false, from.agent.id)
     if (stamp !== generation) return
-    if (before && sameData(before.page, from.page)) d.quote = from.quote
+    if (before && sameData(before.page, from.page)) setQuote(d, from.quote)
   }
   d.href = tab.url
+  d.agent = agent
   d.rule = rule
   d.page = page
   d.hostGranted = hostGranted
   if (!changed) d.draft = $('text').value
   current = d
+  if (interrupted && platform.localHistory) write(d)
   selected.set(scope, agent.id)
   if (selected.size > 60) selected.delete(selected.keys().next().value)
   const valid =
@@ -363,7 +441,8 @@ async function reconcilePage(stamp, askFor, navigation, from) {
     entry.revision === page.revision &&
     entry.ruleId === page.ruleId &&
     sameData(entry.values, page.values)
-  if (valid && entry.text && !jobs.has(key)) d.quote = entry.text
+  if (valid && (entry.text || entry.warning) && !jobs.has(key)) setQuote(d, entry.text, entry.context)
+  d.reference = contextForQuote(agent, rule, d.quote, d.reference)
   draw(d, choices, changed)
   if (valid && entry.warning) status(entry.warning)
   else if (entry?.text && jobs.has(key)) status(tr('当前仍在回复，请稍后再引用。'))
@@ -374,6 +453,7 @@ function refresh(reset = false, askFor, navigation = false) {
   if (!ready) return
   const from = askFor ? current : null
   if (reset) {
+    unwatch()
     generation++
     remember()
     empty(tr('正在匹配本站专家…'))
@@ -387,21 +467,70 @@ function refresh(reset = false, askFor, navigation = false) {
     })
   return queue
 }
+// Updating an unrelated rule or retention limit must not interrupt a stream.
+// Changes to the selected route, payload contract or destination still fail closed.
+function sameRoute(d, rule, agent) {
+  if (!agent || !rule) return false
+  const route = (r) => [
+    r.source,
+    r.id,
+    r.host,
+    r.path,
+    r.additionalPaths,
+    r.isolatePaths,
+    r.params,
+    r.when,
+    r.sessionKeys,
+    r.initialPrompt,
+    r.context,
+  ]
+  const target = (a) => [
+    a.source,
+    a.id,
+    a.task,
+    a.taskMode,
+    a.ui?.multiTurn !== false,
+    a.connection,
+    ...platform.threadIdentity(a, a.connection),
+  ]
+  return sameData(route(d.rule), route(rule)) && sameData(target(d.agent), target(agent))
+}
+async function updateSources() {
+  let config
+  try {
+    config = platform.activeConfig((await readSources()).profile)
+  } catch {}
+  function allowed(d) {
+    if (!config || !d) return false
+    try {
+      const { rule, choices } = resolve(config, d.href, d.agent.id)
+      return sameRoute(
+        d,
+        rule,
+        choices.find((a) => a.id === d.agent.id),
+      )
+    } catch {
+      return false
+    }
+  }
+  for (const job of jobs.values()) if (!allowed(job.dialog)) job.controller.abort()
+  refresh(!allowed(current))
+}
 async function verify(d) {
   const tab = await chrome.tabs.get(d.tabId)
   const info = await inspect(tab, false, d.agent.id)
   if (
     !info ||
     !info.page.ids.includes(d.agent.id) ||
-    info.page.revision !== d.page.revision ||
     info.page.ruleId !== d.page.ruleId ||
     info.page.raw !== d.page.raw ||
     !sameData(info.page.values, d.page.values) ||
     current !== d ||
     info.page.source !== d.page.source ||
-    !sameData(
+    !sameRoute(
+      d,
+      info.rule,
       info.choices.find((a) => a.id === d.agent.id),
-      d.agent,
     )
   ) {
     const message = tr('页面上下文已变更，请重新提问。')
@@ -420,10 +549,22 @@ function problem(e) {
 }
 async function send() {
   const d = current
-  if (!d || jobs.has(d.key)) return
+  if (!d || jobs.has(d.key) || d.following) return
+  if (!platform.localHistory) return sendCurrent(d)
+  const id = (d.recordId ||= crypto.randomUUID())
+  return platform.localHistory.exclusive(
+    id,
+    () => {
+      if (d === current && d.recordId === id && !jobs.has(d.key) && !d.following) return sendCurrent(d)
+    },
+    (message) => notice(d, message),
+  )
+}
+async function sendCurrent(d) {
   const question = $('text').value.trim(),
-    quote = d.quote
-  const first = firstTurn(d)
+    quote = d.quote,
+    reference = d.reference && { ...d.reference }
+  const first = isFirstTurn(d.agent, d)
   if (!question && !quote && !(first && d.rule.initialPrompt?.trim())) return
   if (!quote && d.rule.params?.some((p) => p.kind === 'selection' && p.required))
     return status(tr('请先在页面中选中文字并引用。'))
@@ -436,14 +577,15 @@ async function send() {
   const c = d.c,
     controller = new AbortController()
   const j = { controller, dialog: d, sent: false, stopping: false }
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(360000)])
   const multi = d.agent.ui?.multiTurn !== false
   const sessionId = multi && d.sessionId ? d.sessionId : undefined
   const stateAtStart = structuredClone(d.page)
-  let turn
+  let turn, partialSave
   jobs.set(d.key, j)
   status('')
   controls()
+  const timeout = watchTurn(controller)
+  const { signal } = timeout
   try {
     if (!d.hostGranted && !(await chrome.permissions.request(hostAccess(c.url))))
       throw Error(tr('请允许访问当前 Agent。'))
@@ -456,21 +598,62 @@ async function send() {
       verify: () => verify(d),
       notify: (message) => notice(d, message),
     })
+    if (platform.checkAccount && platform.usesAccount(d.agent)) {
+      await platform.checkAccount(c, token, d.owner)
+      if (!d.owner) {
+        const { row } = await historyCall({ action: 'load', tabId: d.tabId, key: d.key })
+        if (row?.owner === token.owner) {
+          jobs.delete(d.key)
+          await refresh(true, d.agent.id)
+          return status(tr('已恢复该账号的对话，请确认后重新发送。'))
+        }
+      }
+      d.owner = token.owner
+    }
+    const taskContext = multi
+      ? await compareTask(d.taskContext, d.rule, stateAtStart.values, quote, reference)
+      : null
     const values = await verify(d)
     signal.throwIfAborted()
-    if (!sameData(d.page, stateAtStart)) throw Error(tr('页面参数已更新，请确认后重新提问。'))
-    const { input, opening } = composeTurn(d.agent, question, d.rule, values, quote, first)
+    if (!sameData(d.page.values, stateAtStart.values) || d.page.raw !== stateAtStart.raw)
+      throw Error(tr('页面参数已更新，请确认后重新提问。'))
+    if (reference?.anchor || reference?.menu || reference?.path) {
+      const latest =
+        reference.anchor &&
+        (await readSelectionContext(d.tabId, d.href, d.page, quote, d.rule, reference.anchor).catch(
+          () => null,
+        ))
+      signal.throwIfAborted()
+      const checked =
+        latest &&
+        contextForQuote(d.agent, d.rule, quote, { ...latest, selected: quote, include: reference.include })
+      if (current !== d || !sameData(reference, checked))
+        throw Error(tr('页面节点或选区已变化，请重新划词。已保留问题。'))
+    }
+    const { input, opening } = composeTurn(
+      d.agent,
+      question,
+      d.rule,
+      values,
+      quote,
+      first,
+      platform.promptIdentity?.(token),
+      reference,
+      taskContext?.changed || platform.needsTask?.(d.agent, sessionId),
+    )
+    if (platform.localHistory) d.historyMeta = platform.localHistory.describe({ ...d, quote })
     const history = multi ? platform.history(d.turns, c) : []
     turn = {
       question,
-      quote,
+      quote: platform.localHistory ? sentQuote(quote, reference) : quote,
       ...(opening ? { opening } : {}),
       answer: '',
       messageId: crypto.randomUUID(),
+      ...(platform.localHistory ? { at: Date.now() } : {}),
       pending: true,
     }
     d.turns.push(turn)
-    d.quote = ''
+    setQuote(d)
     d.draft = ''
     drafts.delete(d.key)
     j.sent = true
@@ -497,8 +680,17 @@ async function send() {
           write(d)
         }
       },
-      emit: (value, replace) => {
+      emit: timeout.receive((value, replace) => {
+        const firstChunk = !turn.answer
         turn.answer = (replace ? '' : turn.answer) + value
+        if (platform.localHistory && !signal.aborted) {
+          if (firstChunk) write(d)
+          else if (!partialSave)
+            partialSave = setTimeout(() => {
+              partialSave = undefined
+              if (!signal.aborted && turn.pending) write(d)
+            }, 600)
+        }
         if (d !== current) return
         const live = $('messages').querySelector('.live')
         const stream = $('stream'),
@@ -508,18 +700,28 @@ async function send() {
           else live.append(value)
         }
         if (follow) bottom()
-      },
+      }),
       stop: (fn) => {
         j.cancel = fn
       },
     })
-    if (!j.stopping) d.started = true
+    signal.throwIfAborted()
+    if (!j.stopping) {
+      d.started = true
+      d.taskContext = taskContext?.next
+    }
   } catch (e) {
-    const msg = j.stopping ? tr('已停止接收本轮回复。') : problem(e)
+    const msg = j.stopping
+      ? tr('已停止接收本轮回复。')
+      : signal.reason?.name === 'TimeoutError'
+        ? timeoutMessage(turn)
+        : problem(e)
     if (turn) turn.error = msg
     else notice(d, msg)
     await platform.onFailure?.(e, c, sessionId)
   } finally {
+    timeout.close()
+    clearTimeout(partialSave)
     if (turn) {
       turn.pending = false
       const kept = await write(d)
@@ -561,7 +763,7 @@ $('text').onkeydown = (e) => {
 }
 $('unquote').onclick = () => {
   if (current) {
-    current.quote = ''
+    setQuote(current)
     controls()
     $('text').focus()
   }
@@ -573,11 +775,14 @@ $('fresh').onclick = async () => {
   if (!d || jobs.has(d.key)) return
   drafts.delete(d.key)
   d.turns = []
+  d.recordId = d.historyMeta = undefined
+  d.following = false
   d.started = false
+  d.taskContext = undefined
   $('opening').open = true
   d.sessionId = null
   d.draft = ''
-  d.quote = ''
+  setQuote(d)
   $('text').value = ''
   $('pageData').open = d.agent.ui?.collapsed === false
   conversation(d)
@@ -593,7 +798,10 @@ chrome.runtime.onMessage.addListener((m) => {
 chrome.tabs.onActivated.addListener((info) => {
   if (!ready || info.windowId !== winId) return
   if (info.tabId === activeTab) refresh()
-  else if (!hasChat(current)) dismiss()
+  else {
+    unwatch()
+    if (!hasChat(current)) dismiss()
+  }
 })
 chrome.permissions.onRemoved.addListener((removed) => {
   if (current && removed.origins?.length) current.hostGranted = false
@@ -609,17 +817,61 @@ chrome.tabs.onRemoved.addListener((id) => {
     refresh(true)
   }
 })
-chrome.tabs.onUpdated.addListener((id, change) => {
-  if (id === activeTab && (change.status === 'loading' || change.url)) refresh(true, undefined, true)
+chrome.tabs.onUpdated.addListener((id, change, tab) => {
+  if (id !== activeTab) return
+  // A reader iframe can trigger a tab loading cycle without navigating the
+  // watched page. Keep observing the header and reattach on a same-URL reload.
+  if (!change.url && tab.active && watchedHref && tab.url === watchedHref && !tab.pendingUrl) {
+    if (change.status === 'complete') refresh()
+    return
+  }
+  if (change.status === 'loading' || change.url) refresh(true, undefined, true)
 })
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session' && changes.threads && current && !jobs.has(current.key)) {
+  if (area === 'session' && platform.accountKey && changes[platform.accountKey]) {
+    const last = account
+    account = changes[platform.accountKey].newValue
+    const newGrant =
+      account &&
+      platform.isNewGrant(last, account) &&
+      current &&
+      !current.owner &&
+      !current.sessionId &&
+      !current.turns.length &&
+      jobs.has(current.key)
+    if (last?.owner !== account?.owner && last && !newGrant) {
+      for (const job of jobs.values()) job.controller.abort()
+      jobs.clear()
+      drafts.clear()
+      selected.clear()
+      current = null
+      refresh(true)?.then(() => status(platform.accountChangedMessage()))
+    } else if (!last && !jobs.size) refresh(true)
+    controls()
+  }
+  if (area === archiveArea && changes.threads && current && !jobs.has(current.key)) {
     // A tighter limit or another tab can evict this thread. Respect deletion without
     // interrupting a draft or reloading the currently selected page.
-    const row = changes.threads.newValue?.find((row) => row.key === current.key)
-    if (current.turns.length > (row?.dialog.turns.length || 0) || (!row && current.sessionId)) {
+    const row = changes.threads.newValue?.find(
+      (row) =>
+        row.key === current.key &&
+        row.owner === current.owner &&
+        (!platform.visibleThread || platform.visibleThread(row, account)),
+    )
+    if (
+      (platform.localHistory &&
+        row &&
+        (!sameData(current.turns, row.dialog.turns) ||
+          !sameData(current.sessionId, row.dialog.sessionId) ||
+          current.following !== (row.viewerTab != null))) ||
+      current.turns.length > (row?.dialog.turns.length || 0) ||
+      (!row && current.sessionId)
+    ) {
+      current.recordId = row?.id
+      current.following = row?.viewerTab != null
       current.turns = row?.dialog.turns || []
       current.started = row?.dialog.started
+      current.taskContext = row?.dialog.taskContext
       current.sessionId = row?.dialog.sessionId || null
       conversation(current)
       controls()
@@ -634,7 +886,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     controls()
     resize()
   }
-  if (area === 'session' && changes.historyEpoch) {
+  if (area === archiveArea && changes.historyEpoch) {
     for (const job of jobs.values()) job.controller.abort()
     jobs.clear()
     selected.clear()
@@ -648,15 +900,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
     refresh(true)
   }
   if (platform.availabilityChanged?.(changes, area)) refresh(true)
-  if (area === 'local' && sourcesChanged(changes)) {
-    for (const job of jobs.values()) job.controller.abort()
-    refresh(true)
-  }
+  if (area === 'local' && sourcesChanged(changes)) updateSources()
 })
 window.addEventListener('pagehide', () => {
+  unwatch()
   for (const job of jobs.values()) job.controller.abort()
 })
 $('options').onclick = () => chrome.runtime.openOptionsPage()
+platform.setupPanel?.(() => current)
 settings = prefs((await chrome.storage.local.get('preferences')).preferences)
 applyTheme(settings)
 controls()

@@ -10,6 +10,15 @@ SiteAgent is a Chrome extension that connects a website to the AI agents you cho
 
 ![Choose a site template, map page fields and preview a first-turn prompt](docs/demo.gif)
 
+## 0.6.0 · Live page fields and long replies
+
+- Add multiple prefixes in one rule. Deny rules win, then the longest matching path segment for a given host. Set a required session key to keep the same record across paths, or enable separate chats by matched prefix.
+- In an element mapping, expand **Extraction and change tracking**. Capture group 1 in `^Case #([0-9]+)$` reads `00427` from `Case #00427`. Patterns use literals, character classes, single-character repetition and up to eight non-nested groups. Matching is greedy and does not backtrack. Watch a field on a granted HTTPS site to follow record changes while the panel is open. Changes never send questions.
+- Preview up to 160 nearby characters on each side of a quote. Including the excerpt is optional for each send. Review it even when sensitive fields are filtered.
+- Include task instructions every turn or on the first turn and input changes. Dify and A2A default to the latter when a remote conversation ID is available. Keep every turn for local history replay. A request times out after six minutes without reply text. Partial replies remain visible and questions are never automatically retried.
+- Upgrade the extension and self-hosted center before publishing new fields. Older clients reject unknown fields and keep their last valid configuration.
+
+
 ## Try it in Chrome
 
 1. Open `chrome://extensions` in Chrome 116 or newer. Enable Developer mode, choose **Load unpacked** and select the [extension](extension/) directory or the extracted extension ZIP containing `manifest.json`. No build is required.

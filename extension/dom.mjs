@@ -188,7 +188,10 @@ export async function pickForRule(host, path) {
       if (tab.discarded || !tab.url || tab.id === editor.id) return false
       try {
         const u = parts(tab.url)
-        return u.host === host && (path === '/' || u.path === path || u.path.startsWith(path + '/'))
+        return (
+          u.host === host &&
+          [path].flat().some((p) => p === '/' || u.path === p || u.path.startsWith(p + '/'))
+        )
       } catch {
         return false
       }

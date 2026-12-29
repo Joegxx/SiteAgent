@@ -20,7 +20,7 @@ export async function stateFor(href, tabId) {
     page.enabled &&
     (!rule?.when || !page.issues.length) &&
     floatingAllowed(rule, href, floatPrefs)
-  return { page, floating }
+  return { page, floating, rule }
 }
 export function injectionPatterns(config, prefs, origins) {
   const matches = new Set()

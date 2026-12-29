@@ -1,3 +1,4 @@
+import { contextPolicy } from './agent-schema.mjs'
 import { tr } from './i18n.mjs'
 import { validate, defaultRetention } from './routes.mjs'
 
@@ -63,6 +64,7 @@ export function initialConfig() {
 export const maxBytes = 180000
 export function checkCatalog(snapshot) {
   validate(snapshot)
+  contextPolicy.checkCatalog?.(snapshot)
   // Registry and local documents can only define standard connections.
   if (snapshot.agents.some((a) => !Object.hasOwn(a, 'connection'))) throw Error(tr('未知调用协议'))
   if (new TextEncoder().encode(JSON.stringify(snapshot)).length > maxBytes)

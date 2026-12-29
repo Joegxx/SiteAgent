@@ -1,6 +1,6 @@
 // Both browser distributions package the same files byte for byte.
 // Entry points and schema validation are supplied by each distribution.
-export const adapterVersion = 2
+export const adapterVersion = 5
 export const sharedRuntime = Object.freeze([
   'bridge.svg',
   'bridge-16.png',
@@ -16,9 +16,21 @@ export const sharedRuntime = Object.freeze([
   'marked-LICENSE.md',
   ...[
     'background',
+    'extraction',
+    'context-schema',
+    'context-engine',
+    'standard-context',
+    'task-context',
+    'quote-preview',
+    'selection-context',
+    'task-mode',
+    'turn-timeout',
+    'watch-elements',
+
     'connections',
     'dom',
     'en',
+    'common-en',
     'floating',
     'http',
     'protocols',

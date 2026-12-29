@@ -1512,3 +1512,9 @@ nav {
     gap: 6px;
   }
 }
+
+.extraPaths .split {align-items:end;gap:12px;margin-bottom:8px}
+.extraPaths .split label {flex:1;min-width:0}
+.mapping .extract {grid-column:1/-1;min-width:0}
+.extract summary, .contextEditor summary {cursor:pointer;font-weight:600}
+.pathPreview {overflow-wrap:anywhere;white-space:normal;text-align:left}

@@ -1,14 +1,18 @@
 import { tr } from './i18n.mjs'
+import { taskModeControl, taskPreview } from './task-mode.mjs'
 import { pickForRule } from './dom.mjs'
+import { elementPolicy } from './agent-schema.mjs'
 import { templates, importRule, exportRule } from './templates.mjs'
 import { protocols, endpoint } from './connections.mjs'
 import {
   sourceKind,
+  pathsForRule,
   safeSelector,
   showFloating,
   resolve,
   pageParams,
   buildInput,
+  taskModeLabel,
   checkRetention,
   defaultRetention,
   retentionRanges,
@@ -45,15 +49,17 @@ export function mount(initial, { mode, apply, combine }) {
     selectedId = '',
     save
   const agent = (id) => display.agents.find((a) => a.id === id)
+  const previewTask = taskPreview($('followup'))
   const dirty = () => config.revision !== live.revision
   const action = center ? tr('核对并发布') : tr('保存到本机')
   $('publishDraft').textContent = action
   $('lead').textContent = center
     ? tr('编辑团队规则与 Agent，发布后插件会定时同步。')
     : tr('本地配置与已启用的配置中心同时生效。远程项只读，可在「连接与凭据」中管理来源和授权。')
-  $('linkStatus').textContent = center
+  const defaultHint = center
     ? tr('草稿仅保留在当前页面，点击「') + action + tr('」后生效。')
     : tr('保存、导入和导出仅作用于本地配置。')
+  $('linkStatus').textContent = defaultHint
   if (!center) $('export').textContent = tr('导出本地配置')
   $('localOnly').onchange = () => {
     selectedId = ''
@@ -67,9 +73,9 @@ export function mount(initial, { mode, apply, combine }) {
     const u = new URL(
       'https://' + (r.host === '*' ? 'other.example.org' : r.host.replace('*.', 'demo.')) + r.path,
     )
-    if (!r.params?.length) return u.href + (r.path === '/' ? 'demo' : '/42')
+    if (!r.params?.length && !r.context) return u.href + (r.path === '/' ? 'demo' : '/42')
     if (r.when) u.searchParams.set(r.when.source, r.when.equals)
-    r.params
+    ;(r.params || [])
       .filter((p) => sourceKind(p) === 'url')
       .forEach((p, i) =>
         u.searchParams.set(
@@ -89,7 +95,6 @@ export function mount(initial, { mode, apply, combine }) {
     $('sample').value = tr('请概括这段网页资料的要点。')
     selectedId = r.agents[0] || ''
     $('testQuestion').value = ''
-    $('followup').checked = false
     $('simulated').replaceChildren()
     preview()
     if (scroll && innerWidth <= 805) document.querySelector('aside').scrollIntoView({ behavior: 'smooth' })
@@ -107,6 +112,7 @@ export function mount(initial, { mode, apply, combine }) {
     $('syncInfo').textContent =
       (dirty() ? tr('草稿 ') : center ? tr('已发布 ') : tr('当前 ')) + 'v' + config.revision
     $('publishDraft').disabled = $('restore').disabled = !dirty()
+    if (!dirty()) $('linkStatus').textContent = defaultHint
     const rules = view === 'rules'
     $('rules').classList.toggle('active', rules)
     $('agents').classList.toggle('active', !rules)
@@ -150,6 +156,12 @@ export function mount(initial, { mode, apply, combine }) {
               'sub paramsHint',
             ),
           )
+        for (const path of v.additionalPaths || []) {
+          const link = btn(path, () => sample({ ...v, path }), 'flat')
+          link.classList.add('pathPreview')
+          left.append(link)
+        }
+        if (v.context) left.append(el('div', v.context.template.name, 'sub paramsHint'))
         if (v.initialPrompt) left.append(el('div', tr('首轮提示词'), 'sub paramsHint'))
         right.append(
           v.shadowed ? el('span', tr('已被同 ID 覆盖'), 'pill t4') : pill(agent(v.agents[0])),
@@ -181,6 +193,10 @@ export function mount(initial, { mode, apply, combine }) {
           el(
             'div',
             (v.ui?.multiTurn === false ? tr('单轮对话') : tr('多轮对话')) +
+              ' · ' +
+              tr('任务说明') +
+              ' ' +
+              taskModeLabel(v) +
               ' · ' +
               (v.ui?.questions?.length || 0) +
               tr(' 个快捷问题'),
@@ -254,7 +270,7 @@ export function mount(initial, { mode, apply, combine }) {
         const input = field(
           tr('模拟页面元素 · ') + p.name,
           'input',
-          p.format === 'digits' ? '00123' : 'DEMO',
+          elementPolicy?.sample(rule, p) ?? (p.format === 'digits' ? '00123' : 'DEMO'),
           root,
         )
         input.oninput = preview
@@ -262,7 +278,7 @@ export function mount(initial, { mode, apply, combine }) {
       }
     }
     const inputs = root.querySelectorAll('input')
-    const dom = Object.fromEntries(fields.map((p, i) => [p.name, inputs[i].value.trim()]))
+    const dom = Object.fromEntries(fields.map((p, i) => [p.name, inputs[i].value.trim() || []]))
     return pageParams(rule, $('url').value, { dom, selection: $('sample').value.trim() })
   }
   $('sample').oninput = preview
@@ -330,7 +346,9 @@ export function mount(initial, { mode, apply, combine }) {
     }
     if (r.choices.some((a) => a.id === selectedId)) select.value = selectedId
     selectedId = select.value
-    info.textContent = description(agent(selectedId))
+    const active = agent(selectedId)
+    info.textContent = description(active) + ' · ' + tr('任务说明') + ' ' + taskModeLabel(active)
+    previewTask(active)
     route.append(select, info)
     if (r.hits.length > 1)
       route.append(
@@ -511,6 +529,35 @@ export function mount(initial, { mode, apply, combine }) {
         prio = field(tr('优先级'), 'input', v?.priority ?? 50, g, 'number')
       g.classList.add('scope')
       path.required = true
+      const extra = el('section', null, 'extraPaths')
+      const more = el('div')
+      const isolated = check(tr('不同路径前缀独立保存会话'), !!v?.isolatePaths, extra)
+      const paths = () => [...more.querySelectorAll('input')].map((input) => input.value.trim())
+      function addPath(value) {
+        const line = el('div', null, 'split')
+        const input = field(tr('附加路径前缀'), 'input', value, line)
+        input.required = true
+        input.maxLength = 200
+        line.append(
+          btn(
+            tr('移除'),
+            () => {
+              line.remove()
+              isolated.parentElement.hidden = !paths().length
+            },
+            'danger',
+          ),
+        )
+        more.append(line)
+        isolated.parentElement.hidden = false
+        return input
+      }
+      isolated.parentElement.hidden = true
+      for (const p of v?.additionalPaths || []) addPath(p)
+      const plus = btn(tr('＋ 添加路径前缀'), () => addPath('').focus(), 'flat')
+      plus.id = 'addPath'
+      extra.prepend(more, plus)
+      $('fields').append(extra)
       prio.min = 0
       prio.max = 999
       const switches = el('div', null, 'switches')
@@ -602,7 +649,7 @@ export function mount(initial, { mode, apply, combine }) {
             try {
               const result = center
                 ? await navigator.clipboard.readText()
-                : await pickForRule(host.value.trim().toLowerCase(), path.value.trim())
+                : await pickForRule(host.value.trim().toLowerCase(), [path.value.trim(), ...paths()])
               if (center && !safeSelector(result.trim())) {
                 $('error').textContent = tr('请指定安全的 CSS 选择器，例如 #case-id 或 .case > span')
                 return
@@ -637,7 +684,21 @@ export function mount(initial, { mode, apply, combine }) {
                 '在此窗口打开目标页，再点击「从页面选取」。也可以输入 CSS 选择器。仅提取唯一匹配的可见正文。',
               ),
         )
-        row.append(help)
+        const extraction = el('details', null, 'extract')
+        extraction.open = !!(p.watch || p.extract)
+        extraction.append(el('summary', tr('提取与监听')))
+        const watch = check(tr('监听页面变化'), p.watch, extraction)
+        watch.className = 'watchElement'
+        const pattern = field(tr('整段匹配（留空使用原文）'), 'input', p.extract?.pattern || '', extraction)
+        pattern.className = 'extractPattern'
+        pattern.placeholder = '^Case #([0-9]+)$'
+        pattern.maxLength = 160
+        const capture = field(tr('提取分组'), 'input', p.extract?.group ?? 1, extraction, 'number')
+        capture.min = 1
+        capture.max = 8
+        capture.className = 'extractGroup'
+        extraction.append(el('p', tr('只支持非嵌套分组。监听仅在侧栏打开时生效，页面变化不会发起提问。')))
+        row.append(help, extraction)
         function sourceControls() {
           const dom = kind.value === 'dom',
             selection = kind.value === 'selection'
@@ -651,7 +712,7 @@ export function mount(initial, { mode, apply, combine }) {
                 ? 'caseId'
                 : 'support'
           source.maxLength = dom ? 320 : kind.value === 'url' ? 48 : 160
-          pick.hidden = help.hidden = !dom
+          pick.hidden = help.hidden = extraction.hidden = !dom
           key.parentElement.hidden = selection || kind.value === 'fixed'
           if (key.parentElement.hidden) key.checked = false
           format.lastElementChild.disabled = !(dom || selection)
@@ -668,6 +729,10 @@ export function mount(initial, { mode, apply, combine }) {
           name: name.value.trim(),
           format: format.value,
           required: required.checked,
+          ...(kind.value === 'dom' && watch.checked ? { watch: true } : {}),
+          ...(kind.value === 'dom' && pattern.value
+            ? { extract: { pattern: pattern.value, group: capture.valueAsNumber } }
+            : {}),
         })
         entry.sessionKey = () => (key.checked ? name.value.trim() : null)
         entries.push(entry)
@@ -749,6 +814,7 @@ export function mount(initial, { mode, apply, combine }) {
         title: name.value.trim(),
         host: host.value.trim().toLowerCase(),
         path: path.value.trim(),
+        ...(paths().length ? { additionalPaths: paths(), isolatePaths: isolated.checked } : {}),
         priority: Number(prio.value),
         enabled: enabled.checked,
         floating: floating.checked && !deny.checked,
@@ -833,6 +899,8 @@ export function mount(initial, { mode, apply, combine }) {
       $('fields').append(
         el('p', tr('只写处理目的，扩展会附上选文与配置的页面参数。请勿填入密钥、个人信息或脚本。')),
       )
+      const taskMode = taskModeControl(field, v)
+      taskMode.protocol?.(target)
       const ui = v?.ui || {}
       const card = el('section', null, 'mappings identity')
       card.append(el('strong', tr('对话体验')))
@@ -863,6 +931,7 @@ export function mount(initial, { mode, apply, combine }) {
       const multiTurn = check(tr('连续多轮对话'), ui.multiTurn !== false, switches)
       const collapsed = check(tr('默认折叠页面参数'), ui.collapsed !== false, switches)
       multiTurn.id = 'multiTurn'
+      taskMode.bind(multiTurn)
       collapsed.id = 'collapsed'
       card.append(switches)
       $('fields').append(card)
@@ -890,6 +959,7 @@ export function mount(initial, { mode, apply, combine }) {
             collapsed: collapsed.checked,
           },
           task: task.value.trim().replace(/[\r\n]+/g, ' '),
+          ...taskMode.collect(),
         }
       }
     }
@@ -897,7 +967,7 @@ export function mount(initial, { mode, apply, combine }) {
   $('retention').onclick = () => {
     const current = config.retention || defaultRetention
     const inputs = {}
-    modal(tr('对话历史保留上限'), tr('保存'), () => {
+    modal(tr('对话历史保留上限'), tr('保存草稿'), () => {
       const retention = checkRetention(
         Object.fromEntries(Object.entries(inputs).map(([k, node]) => [k, node.valueAsNumber])),
       )
@@ -906,10 +976,15 @@ export function mount(initial, { mode, apply, combine }) {
       config = next
       render()
       $('modal').close()
-      tip(tr('历史保留上限已加入草稿。'))
+      const result = tr('草稿已更新。点击「') + action + tr('」生效。')
+      $('linkStatus').textContent = result
+      tip(result)
     })
     $('fields').append(
-      el('p', tr('只限制插件在当前浏览器会话中保留的临时消息。用户可在偏好设置中进一步调低。')),
+      el(
+        'p',
+        tr('保存到草稿后，点击「') + action + tr('」生效。') + tr('个人偏好和多个来源的上限取较小值。'),
+      ),
     )
     for (const [key, title] of [
       ['chats', tr('最多保留对话数')],
@@ -925,6 +1000,12 @@ export function mount(initial, { mode, apply, combine }) {
         'number',
       )
       Object.assign(input, { id: 'limit-' + key, min, max, step: 1, required: true })
+      input.oninvalid = () => {
+        $('error').textContent = input.labels[0].textContent + ' · ' + input.validationMessage
+      }
+      input.oninput = () => {
+        $('error').textContent = ''
+      }
       inputs[key] = input
     }
     $('fields').append(
@@ -966,6 +1047,9 @@ export function mount(initial, { mode, apply, combine }) {
           values,
           $('sample').value,
           a.ui?.multiTurn === false || !$('followup').checked,
+          null,
+          null,
+          $('parametersChanged').checked,
         )
       modal(tr('发送预览'), tr('关闭'), () => $('modal').close())
       $('fields').append(
@@ -1012,7 +1096,7 @@ export function mount(initial, { mode, apply, combine }) {
             : row.title +
               ' · ' +
               row.host +
-              row.path +
+              pathsForRule(row).join(' · ') +
               ' → ' +
               (row.enabled
                 ? row.agents.map((id) => agent(id).name).join('、') || tr('禁止调用')

@@ -1,6 +1,6 @@
 import { tr } from './i18n.mjs'
 // Extension storage may reorder object keys.
-function ordered(value) {
+export function ordered(value) {
   if (Array.isArray(value)) return value.map(ordered)
   if (!value || typeof value !== 'object') return value
   return Object.fromEntries(

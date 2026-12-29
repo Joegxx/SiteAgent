@@ -81,6 +81,15 @@ test('Missing, duplicate, inaccessible, secret and oversized values block reques
   assert.throws(() => buildInput(agent, 'ask', rule, page.values, 'password=123456'))
   assert(buildInput(agent, 'ask', rule, page.values, 'hi\nthere').includes('hi\\nthere'))
 })
+test('The standard schema disallows distribution-specific element transforms', () => {
+  const { c, rule } = fixture()
+  const field = rule.params.find(p => p.kind === 'dom')
+  field.extract = { pattern: '(.*)', group: 1 }
+  assert.throws(() => checkCatalog(c))
+  delete field.extract
+  field.fallback = { source: 'otherId' }
+  assert.throws(() => checkCatalog(c))
+})
 test('Selector subset excludes sensitive fields, expressions, broad or ambiguous selectors', () => {
   for (const valid of [
     '#case-id',
