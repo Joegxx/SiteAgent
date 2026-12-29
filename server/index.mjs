@@ -24,6 +24,7 @@ const assets = new Map([
     'context-engine',
     'standard-context',
     'task-mode',
+    'context-editor',
 
     'connections',
     'agent-schema',

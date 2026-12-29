@@ -1518,3 +1518,11 @@ nav {
 .mapping .extract {grid-column:1/-1;min-width:0}
 .extract summary, .contextEditor summary {cursor:pointer;font-weight:600}
 .pathPreview {overflow-wrap:anywhere;white-space:normal;text-align:left}
+.contextEditor {margin:12px 0;max-width:100%;box-sizing:border-box}
+.contextEditor textarea, #contextExample {white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace}
+.contextEditor label, .recipients section {min-width:0;margin-top:10px;overflow-wrap:anywhere}
+.recipients section {padding:10px;border:1px solid var(--line);border-radius:10px}
+.recipients small {display:block;margin:5px 0;overflow-wrap:anywhere}
+#contextExample {padding:10px;user-select:text;border:1px solid var(--line);border-radius:8px}
+#contextSimulation:empty {display:none}
+#contextSimulation {margin-block:12px;min-width:0}

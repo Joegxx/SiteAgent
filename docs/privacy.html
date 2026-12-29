@@ -35,7 +35,7 @@
 <main>
   <nav aria-label="Language"><b><a href="https://github.com/Joegxx/SiteAgent">SiteAgent</a></b><a href="#en" lang="en">English</a><a href="#zh" lang="zh-CN">简体中文</a></nav>
   <section id="en" lang="en">
-    <div class="label">SiteAgent for Chrome · 0.6.0 · Updated December 28, 2026</div>
+    <div class="label">SiteAgent for Chrome · 0.7.0 · Updated December 28, 2026</div>
     <h1>Privacy policy</h1>
     <p class="lead">You choose which AI service receives your questions. Check the destination, quote and page fields in the side panel before you send. Opening the panel alone does not send a question.</p>
 
@@ -43,7 +43,7 @@
     <p>SiteAgent helps you ask an agent about the page you are viewing. It checks the tab, website, path and relevant URL parameters locally to match your rules and keep conversations separate. When you allow the floating button on a site, the extension checks text selections there to decide when to show it.</p>
     <p>Using the toolbar, context menu or floating button can bring your selected text into the side panel. A rule for a specific HTTPS site can also read named query parameters and the visible text of configured page elements. The element picker helps you identify these fields. You can test a rule with sample values in Options without sending the sample to an agent.</p>
 
-    <p>While the panel is open, rules can watch specified elements for changes. A quote can include a short nearby excerpt only if you select that option for the current send.</p>
+    <p>While the panel is open, rules can watch specified elements for changes. A quote can include a short nearby excerpt only if you select that option for the current send. Approved HTTPS templates can attach field paths, active menu labels, mapped columns from the same row or a record number to a selection, including a record number from an eligible same-origin embedded page. Review these fields before sending. The recorder keeps only selectors and a site name in session storage when you open the editor. It never saves page text or clicks.</p>
     <h2>Who receives a request</h2>
     <p>Sending a question contacts the agent endpoint you configured or authorized. The request may include your question, selected text, mapped values, fixed fields, task instructions and a first-turn prompt. Depending on the protocol, follow-ups may include up to six recent exchanges, or conversation, message and task identifiers. Some protocols use a generated user identifier for the conversation. The extension does not automatically attach the entire page or full page URL.</p>
     <p>If you enable a configuration source, SiteAgent contacts that service to read its settings. It can check on startup, when you open the extension, about once an hour and when you request a sync. These requests use the configuration identifiers and any authentication or headers you supplied. Configuration sync does not send your questions or page selections to the configuration service. A service you use for both roles also receives the requests you send to it as an agent.</p>
@@ -64,7 +64,7 @@
   </section>
 
   <section id="zh" lang="zh-CN">
-    <div class="label">SiteAgent Chrome 扩展 · 0.6.0 · 更新于 2026 年 12 月 28 日</div>
+    <div class="label">SiteAgent Chrome 扩展 · 0.7.0 · 更新于 2026 年 12 月 28 日</div>
     <h1>隐私政策</h1>
     <p class="lead">你决定由哪个 AI 服务接收问题。发送前，请在侧栏检查目标、引用和页面参数。仅打开侧栏不会向 AI 服务提交问题。</p>
 
@@ -72,7 +72,7 @@
     <p>SiteAgent 帮你就当前网页向助手提问。扩展在本机根据标签页、网站、路径及相关网址参数匹配规则，区分不同对话。在你允许显示划词按钮的网站上，扩展会检查选区，以判断何时显示按钮。</p>
     <p>通过工具栏、右键菜单或划词按钮打开侧栏时，选中的文字可以作为引用带入侧栏。在指定的 HTTPS 网站上，规则还可以读取指定的查询参数和页面元素的可见文字。元素选择器可帮助你设置这些字段。在选项中用示例值预演规则时，示例不会发送给助手。</p>
 
-    <p>仅在侧栏打开时，规则可监听指定元素的变化。主动勾选附带来源后，本轮请求才会附加预览的附近段落。</p>
+    <p>仅在侧栏打开时，规则可监听指定元素的变化。主动勾选附带来源后，本轮请求才会附加预览的附近段落。 经配置的 HTTPS 提取模板可随选文附加字段路径、菜单、同行指定列或同条记录编号，也支持受限的同源内嵌页编号。发送前请核对字段。录制器打开编辑器时仅在会话存储中暂存站点域名和结构配置，不保存页面正文及点击记录。</p>
     <h2>哪些服务会收到数据</h2>
     <p>发送问题时，扩展直接访问你配置或授权的助手接口。请求可包含问题、引用选文、映射字段、固定值、任务说明和首轮提示词。追问时，根据协议还可能携带最近最多六轮完整问答，或会话、消息及任务标识。部分协议会为对话生成用户标识。扩展不会自动附加整页正文或完整网址。</p>
     <p>启用配置来源后，扩展会访问对应服务读取设置。扩展可在启动、打开界面、每小时定时检查以及你手动同步时检查配置。请求包含配置项标识，以及你为该来源指定的认证信息或请求头。配置同步不会把问题或选文发给配置中心。如果同一服务也被配置为助手，它会收到你发往该助手的请求。</p>

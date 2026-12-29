@@ -18,6 +18,14 @@ SiteAgent is a Chrome extension that connects a website to the AI agents you cho
 - Include task instructions every turn or on the first turn and input changes. Dify and A2A default to the latter when a remote conversation ID is available. Keep every turn for local history replay. A request times out after six minutes without reply text. Partial replies remain visible and questions are never automatically retried.
 - Upgrade the extension and self-hosted center before publishing new fields. Older clients reject unknown fields and keep their last valid configuration.
 
+## 0.7.0 · Structured selections
+
+In a rule for an exact HTTPS host, open **Selection context and recipients**. Pick a preset for JSON, key-value pairs, a table, a paragraph, a record number or an active menu. Adjust selectors, output names and formats in the JSON. For a table, set `column` to the exact visible header. For a menu, set `mapping` to a map from labels to codes. No scripts are accepted. Review each destination, optional outputs and path scope, then confirm and save. A single-site export carries the template without destination bindings. Review and bind again on import.
+
+Use the context menu to record a structure. Choose a region, then open the result in the local rule editor or copy its JSON into a self-hosted center. Recorded rules start disabled. Set the path and enable the rule after review. The template for record numbers reads one visible numeric heading from the same record. Only plain quotes and this restricted template can use the floating button in eligible same-origin HTTPS frames. The child page's own restrictions win.
+
+Use a test URL and the sample in Options. Select either `0042` in the JSON sample, then preview the actual input. In a site prompt, use `{{selection_context.path}}` or a mapped variable such as `{{record_id}}`. A missing required output blocks a quoted turn. A changed record or selection must be selected again. Review the visible context before sending. Only the nearby excerpt requires an extra checkbox per turn.
+
 
 ## Try it in Chrome
 

@@ -1,13 +1,13 @@
-// Runs in Chrome's isolated world on granted hosts. No selected text leaves this frame before a trusted click.
+// Only the top frame talks to the extension. No selected text is sent before a trusted click.
 ;(() => {
   globalThis.__siteAgentHelper?.()
   if (window.top !== window) return
   const controller = new AbortController(),
     opts = { capture: true, signal: controller.signal }
+  const watched = new WeakSet()
   let host,
     timer,
-    seq = 0,
-    drag = false
+    seq = 0
   function hide() {
     seq++
     clearTimeout(timer)
@@ -17,14 +17,38 @@
   function dispose() {
     hide()
     controller.abort()
+    globalThis.__siteAgentPick?.stop()
+    delete globalThis.__siteAgentPick
     delete globalThis.__siteAgentHelper
   }
   globalThis.__siteAgentHelper = dispose
   const blocked =
     'textarea,input,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"]'
-  function selection() {
-    if (document.activeElement?.closest(blocked) || document.activeElement?.isContentEditable) return
-    const s = window.getSelection()
+  function childDocument(frame) {
+    if (location.protocol !== 'https:' || frame?.localName !== 'iframe') return
+    if (
+      !frame.isConnected ||
+      frame.ownerDocument !== document ||
+      frame.hasAttribute('sandbox') ||
+      frame.hasAttribute('srcdoc')
+    )
+      return
+    // contentDocument is null across origins. Check the loaded URL too (redirects,
+    // about:blank, blob documents and documents replaced after selection).
+    const doc = frame.contentDocument
+    if (doc?.location?.protocol !== 'https:' || doc.location.origin !== location.origin) return
+    const url = new URL(doc.location.href)
+    if (!url.username && !url.password) return doc
+  }
+  function selection(doc) {
+    if (doc !== document) {
+      const frame = doc.defaultView?.frameElement
+      if (frame !== document.activeElement || childDocument(frame) !== doc) return
+      if (frame.closest(blocked + ',[hidden],[inert],[aria-hidden="true"]')) return
+      if (!frame.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return
+    }
+    if (doc.activeElement?.closest(blocked) || doc.activeElement?.isContentEditable) return
+    const s = doc.getSelection()
     if (!s?.rangeCount || s.isCollapsed || !s.toString().trim()) return
     const r = s.getRangeAt(0)
     for (const n of [r.startContainer, r.endContainer]) {
@@ -32,14 +56,14 @@
     }
     return s
   }
-  function icon() {
+  function icon(doc) {
     const ns = 'http://www.w3.org/2000/svg'
-    const svg = document.createElementNS(ns, 'svg')
+    const svg = doc.createElementNS(ns, 'svg')
     svg.setAttribute('viewBox', '0 0 64 64')
     svg.setAttribute('width', '32')
     svg.setAttribute('height', '32')
     svg.setAttribute('aria-hidden', 'true')
-    const mark = document.createElementNS(ns, 'path')
+    const mark = doc.createElementNS(ns, 'path')
     mark.setAttribute('fill', 'white')
     mark.setAttribute('fill-rule', 'evenodd')
     mark.setAttribute(
@@ -49,21 +73,29 @@
     svg.append(mark)
     return svg
   }
-  async function display(point) {
+  async function display(doc, point) {
     const ticket = seq,
-      s = selection()
-    if (!s || host || drag) return
+      s = selection(doc)
+    if (!s || host) return
     const path = location.pathname,
-      href = location.href
+      href = location.href,
+      source = doc.location.href,
+      frame = doc === document ? undefined : location.origin + doc.location.pathname
+    const current = () =>
+      ticket === seq &&
+      href === location.href &&
+      doc.hasFocus() &&
+      doc.location?.href === source &&
+      selection(doc)
     let allowed
     try {
-      allowed = await chrome.runtime.sendMessage({ kind: 'float-check', path })
+      allowed = await chrome.runtime.sendMessage({ kind: 'float-check', path, frame })
     } catch {
       dispose()
       return
     }
-    if (ticket !== seq || !allowed || href !== location.href || drag || !selection() || !document.hasFocus())
-      return
+    if (!allowed || !current()) return
+    const { innerWidth, innerHeight } = doc.defaultView
     const r = s.getRangeAt(0)
     const rects = Array.from(r.getClientRects()).filter(
       (b) =>
@@ -81,7 +113,7 @@
     const anchor = point ? Math.min(rect.right, Math.max(rect.left, point.x)) : rect.right
     const x = Math.max(5, Math.min(innerWidth - 42, anchor + 6))
     const y = Math.max(5, Math.min(innerHeight - 42, rect.top > 49 ? rect.top - 44 : rect.bottom + 7))
-    host = document.createElement('span')
+    host = doc.createElement('span')
     host.style.cssText =
       'all:initial!important;position:fixed!important;display:block!important;z-index:2147483647!important;width:36px!important;height:36px!important;left:' +
       x +
@@ -89,74 +121,125 @@
       y +
       'px!important'
     const shadow = host.attachShadow({ mode: 'closed' })
-    const button = document.createElement('button')
+    const button = doc.createElement('button')
     button.type = 'button'
-    button.title = allowed
+    button.title = allowed.title || allowed
     button.setAttribute('aria-label', button.title)
     button.style.cssText =
       'all:initial;cursor:pointer;display:grid;place-items:center;box-sizing:border-box;width:36px;height:36px;background:linear-gradient(140deg,#388bff 0%,#2262f6 54%,#3045df 100%);border-radius:12px;border:2px solid white;box-shadow:0 2px 5px #0e2c752e,0 6px 15px #295def38;transition:transform .13s ease'
-    button.append(icon())
+    button.append(icon(doc))
     button.onmouseenter = () => (button.style.transform = 'translateY(-2px) scale(1.06)')
     button.onmouseleave = () => (button.style.transform = '')
     button.onmousedown = (e) => e.preventDefault()
     button.onclick = (e) => {
       if (!e.isTrusted) return
-      const text = selection()?.toString().trim()
-      if (text && href === location.href)
-        chrome.runtime.sendMessage({ kind: 'float', text: text.slice(0, 6001) }).catch(dispose)
+      const live = current()
+      const text = live && live.toString().trim()
+      if (text) {
+        // Keep an exact range in the top isolated world while opening the panel
+        // moves focus. No DOM path, reader query string, or surrounding text
+        // crosses the message channel. Only the authorized extractor consumes it.
+        let pick
+        if (allowed.region && location.protocol === 'https:' && live.rangeCount === 1) {
+          const range = live.getRangeAt(0)
+          pick = crypto.randomUUID()
+          const row = range.startContainer.parentElement?.closest(allowed.region)
+          globalThis.__siteAgentPick?.stop()
+          const saved = {
+            pick,
+            href,
+            source,
+            expires: Date.now() + 5000,
+            start: new WeakRef(range.startContainer),
+            end: new WeakRef(range.endContainer),
+            from: range.startOffset,
+            to: range.endOffset,
+            row: row && new WeakRef(row),
+          }
+          // A recycled row can keep the same text but acquire a different number
+          // while the worker is waking up. Discard that pick.
+          const observer = new MutationObserver(() => {
+            saved.changed = true
+          })
+          if (row) observer.observe(row, { subtree: true, characterData: true, childList: true })
+          const timer = setTimeout(() => {
+            observer.disconnect()
+            if (globalThis.__siteAgentPick?.pick === pick) delete globalThis.__siteAgentPick
+          }, 5000)
+          saved.stop = () => {
+            clearTimeout(timer)
+            observer.disconnect()
+          }
+          globalThis.__siteAgentPick = saved
+        }
+        chrome.runtime
+          .sendMessage({ kind: 'float', path, frame, pick, text: text.slice(0, 6001) })
+          .catch(dispose)
+      }
       hide()
     }
     shadow.append(button)
-    document.documentElement.append(host)
-  }
-  function schedule(point) {
-    hide()
-    if (!drag && selection()) timer = setTimeout(() => display(point), 75)
+    doc.documentElement.append(host)
   }
   const inside = (e) => host && e.composedPath().includes(host)
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!inside(e)) {
-        drag = true
-        hide()
-      }
-    },
-    opts,
-  )
-  document.addEventListener(
-    'pointerup',
-    (e) => {
-      drag = false
-      if (e.isTrusted && e.button === 0 && !inside(e)) schedule({ x: e.clientX, y: e.clientY })
-    },
-    opts,
-  )
-  document.addEventListener(
-    'pointercancel',
-    () => {
-      drag = false
+  function watch(doc) {
+    if (!doc || watched.has(doc)) return
+    watched.add(doc)
+    let drag = false
+    function schedule(point) {
       hide()
-    },
-    opts,
-  )
-  document.addEventListener(
-    'selectionchange',
-    () => {
-      if (!drag) schedule()
-    },
-    opts,
-  )
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Escape') hide()
-    },
-    opts,
-  )
-  document.addEventListener('scroll', hide, opts)
-  window.addEventListener('resize', hide, opts)
-  window.addEventListener('pagehide', hide, opts)
-  window.addEventListener('popstate', hide, opts)
-  window.navigation?.addEventListener('currententrychange', hide, opts)
+      if (!drag && selection(doc)) timer = setTimeout(() => display(doc, point), 75)
+    }
+    doc.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!inside(e)) {
+          drag = true
+          hide()
+        }
+      },
+      opts,
+    )
+    doc.addEventListener(
+      'pointerup',
+      (e) => {
+        drag = false
+        if (e.isTrusted && e.button === 0 && !inside(e)) schedule({ x: e.clientX, y: e.clientY })
+      },
+      opts,
+    )
+    doc.addEventListener(
+      'pointercancel',
+      () => {
+        drag = false
+        hide()
+      },
+      opts,
+    )
+    doc.addEventListener(
+      'selectionchange',
+      () => {
+        if (!drag && doc.hasFocus() && !doc.activeElement?.matches('iframe')) schedule()
+      },
+      opts,
+    )
+    doc.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') hide()
+      },
+      opts,
+    )
+    doc.addEventListener('scroll', hide, opts)
+    const view = doc.defaultView
+    view.addEventListener('resize', hide, opts)
+    view.addEventListener('pagehide', hide, opts)
+    view.addEventListener('popstate', hide, opts)
+    view.navigation?.addEventListener('currententrychange', hide, opts)
+  }
+  watch(document)
+  // Capture load on the frame element for late-mounted drawers and navigations.
+  // Do not register allFrames, inject scripts into frames or use postMessage.
+  document.addEventListener('load', (e) => watch(childDocument(e.target)), opts)
+  for (const frame of document.querySelectorAll('iframe')) watch(childDocument(frame))
 })()

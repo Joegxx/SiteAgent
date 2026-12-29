@@ -1,3 +1,4 @@
+import { contextEditor, simulation } from './context-editor.mjs'
 import { tr } from './i18n.mjs'
 import { taskModeControl, taskPreview } from './task-mode.mjs'
 import { pickForRule } from './dom.mjs'
@@ -259,7 +260,20 @@ export function mount(initial, { mode, apply, combine }) {
     }
     preview()
   }
+  document.getElementById('contextSimulation')?.remove()
+  const contextRoot = el('div')
+  contextRoot.id = 'contextSimulation'
+  $('simulated').after(contextRoot)
+  const simulateContext = simulation({
+    field,
+    check: (...args) => check(...args),
+    el,
+    sample: $('sample'),
+    root: contextRoot,
+    preview,
+  })
   function simulate(rule) {
+    simulateContext(rule)
     const root = $('simulated')
     const fields = rule?.agents.length ? rule.params?.filter((p) => p.kind === 'dom') || [] : []
     const key = JSON.stringify([rule?.id, fields])
@@ -382,6 +396,7 @@ export function mount(initial, { mode, apply, combine }) {
     $('remove').hidden = true
     $('cancel').textContent = action === tr('关闭') ? tr('返回') : tr('取消')
     $('cancel').hidden = action === tr('关闭')
+    $('fields').oninput = $('fields').onchange = null
     $('fields').replaceChildren()
     save = submit
     if (!$('modal').open) $('modal').showModal()
@@ -529,6 +544,7 @@ export function mount(initial, { mode, apply, combine }) {
         prio = field(tr('优先级'), 'input', v?.priority ?? 50, g, 'number')
       g.classList.add('scope')
       path.required = true
+      let context
       const extra = el('section', null, 'extraPaths')
       const more = el('div')
       const isolated = check(tr('不同路径前缀独立保存会话'), !!v?.isolatePaths, extra)
@@ -543,12 +559,14 @@ export function mount(initial, { mode, apply, combine }) {
             tr('移除'),
             () => {
               line.remove()
+              context?.draw()
               isolated.parentElement.hidden = !paths().length
             },
             'danger',
           ),
         )
         more.append(line)
+        context?.draw()
         isolated.parentElement.hidden = false
         return input
       }
@@ -594,9 +612,15 @@ export function mount(initial, { mode, apply, combine }) {
           ),
         ),
       )
+      let outputs = []
       function updateChips() {
         chips.replaceChildren()
-        for (const k of new Set([...entries.map((e) => e().name).filter(Boolean), 'question', 'selection'])) {
+        for (const k of new Set([
+          ...entries.map((e) => e().name).filter(Boolean),
+          'question',
+          'selection',
+          ...outputs,
+        ])) {
           const token = '{{' + k + '}}'
           chips.append(
             btn(token, () => {
@@ -656,6 +680,7 @@ export function mount(initial, { mode, apply, combine }) {
               }
               if (result && kind.value === 'dom') {
                 source.value = result.trim()
+                context?.draw()
                 source.focus()
               }
             } catch (e) {
@@ -741,6 +766,7 @@ export function mount(initial, { mode, apply, combine }) {
             tr('移除'),
             () => {
               row.remove()
+              context?.draw()
               entries.splice(entries.indexOf(entry), 1)
               updateChips()
             },
@@ -759,6 +785,7 @@ export function mount(initial, { mode, apply, combine }) {
             return
           }
           addRow().focus()
+          context?.draw()
         },
         'flat',
       )
@@ -799,6 +826,7 @@ export function mount(initial, { mode, apply, combine }) {
       for (const p of v?.params || []) addRow(p)
       const sync = () => {
         first.disabled = floating.disabled = deny.checked
+        if (context) context.root.hidden = deny.checked
         promptBox.hidden = mappings.hidden = box.hidden = note.hidden = deny.checked
         for (const node of mappings.querySelectorAll('input,select')) node.disabled = deny.checked
         checks.forEach((b, i) => {
@@ -807,9 +835,7 @@ export function mount(initial, { mode, apply, combine }) {
           if (b.disabled) b.checked = false
         })
       }
-      deny.onchange = first.onchange = sync
-      sync()
-      collect = () => ({
+      const currentRule = () => ({
         id,
         title: name.value.trim(),
         host: host.value.trim().toLowerCase(),
@@ -833,6 +859,27 @@ export function mount(initial, { mode, apply, combine }) {
               ...config.agents.filter((a, i) => checks[i].checked && a.id !== first.value).map((a) => a.id),
             ],
       })
+      context = contextEditor({
+        el,
+        btn,
+        field,
+        check,
+        agents: config.agents,
+        rule: v,
+        form: $('fields'),
+        recipients: currentRule,
+        refresh: (names) => {
+          outputs = names
+          updateChips()
+        },
+      })
+      $('fields').insertBefore(context.root, promptBox)
+      deny.onchange = first.onchange = () => {
+        sync()
+        context.draw()
+      }
+      sync()
+      collect = () => context.apply(currentRule())
     } else {
       const name = field(tr('显示名称'), 'input', v?.name || '')
       name.maxLength = 40
@@ -1016,6 +1063,7 @@ export function mount(initial, { mode, apply, combine }) {
   $('editor').onsubmit = async (e) => {
     e.preventDefault()
     if ($('save').disabled) return
+    $('error').textContent = ''
     $('save').disabled = true
     try {
       await save()
@@ -1048,7 +1096,7 @@ export function mount(initial, { mode, apply, combine }) {
           $('sample').value,
           a.ui?.multiTurn === false || !$('followup').checked,
           null,
-          null,
+          simulateContext(rule),
           $('parametersChanged').checked,
         )
       modal(tr('发送预览'), tr('关闭'), () => $('modal').close())
@@ -1151,5 +1199,22 @@ export function mount(initial, { mode, apply, combine }) {
   render()
   const first = display.rules.find((r) => r.enabled && r.agents.length)
   if (first) sample(first, false)
-  return { dirty, refresh: render }
+  return {
+    dirty,
+    refresh: render,
+    recorded({ host, template }) {
+      view = 'rules'
+      render()
+      openEdit(null, {
+        title: template.name,
+        host,
+        path: '/',
+        enabled: false,
+        agents: [config.agents[0].id],
+        floating: true,
+        context: { template, agents: [{ id: config.agents[0].id }] },
+      })
+      $('contextPreset').scrollIntoView({ block: 'center' })
+    },
+  }
 }

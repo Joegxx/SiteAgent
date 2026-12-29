@@ -1,3 +1,4 @@
+import { bindContext } from './standard-context.mjs'
 import { tr } from './i18n.mjs'
 import { checkCatalog } from './catalog.mjs'
 
@@ -56,7 +57,8 @@ export function templates(agentId) {
 }
 // A portable rule has no agent IDs or connection data. Rebind it before saving.
 export function exportRule(rule) {
-  const { id, agents, ...site } = rule
+  const { id, agents, context, ...site } = rule
+  if (context) site.extraction = context.template
   return { format: 'siteagent-rule-1', deny: agents.length === 0, site }
 }
 export function importRule(data, agent) {
@@ -66,11 +68,14 @@ export function importRule(data, agent) {
     typeof data.deny !== 'boolean' ||
     Object.keys(data).length !== 3 ||
     !data.site ||
+    'context' in Object(data.site) ||
     'agents' in Object(data.site) ||
     'id' in Object(data.site)
   )
     throw Error(tr('请选择 SiteAgent 单站点模板文件'))
-  const rule = { ...data.site, id: 'template', agents: data.deny ? [] : [agent.id] }
+  const { extraction, ...site } = data.site
+  const rule = { ...site, id: 'template', agents: data.deny ? [] : [agent.id] }
+  if (extraction !== undefined) rule.context = bindContext(rule, [agent], extraction)
   checkCatalog({ schema: 1, revision: 1, agents: [agent], rules: [rule] })
   return rule
 }

@@ -45,6 +45,7 @@ const source = [
   'server/index.mjs',
   'server/setup.mjs',
   'tests/browser.cjs',
+  'tests/context-browser.cjs',
   'tests/config.test.mjs',
   'tests/features.test.mjs',
   'tests/protocols.test.mjs',

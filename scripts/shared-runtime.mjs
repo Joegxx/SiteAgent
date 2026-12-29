@@ -26,6 +26,8 @@ export const sharedRuntime = Object.freeze([
     'task-mode',
     'turn-timeout',
     'watch-elements',
+    'context-recorder',
+    'context-editor',
 
     'connections',
     'dom',

@@ -294,7 +294,19 @@ await showProfile()
 $('workspace').hidden = false
 $('pages').hidden = false
 navigate()
+async function openRecording() {
+  if (platform.localHistory || $('modal').open || document.hidden) return
+  const { recordedTemplate } = await session.get('recordedTemplate')
+  if (!recordedTemplate || $('modal').open) return
+  await session.remove('recordedTemplate')
+  location.hash = 'catalog'
+  editor.recorded(recordedTemplate)
+}
+document.addEventListener('visibilitychange', openRecording)
+$('modal').addEventListener('close', openRecording)
+await openRecording()
 chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area === 'session' && changes.recordedTemplate?.newValue) openRecording()
   if (area === (platform.localHistory ? 'local' : 'session') && changes.threads) usage()
   if (area !== 'local') return
   if (changes.preferences) renderSettings(changes.preferences.newValue)

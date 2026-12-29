@@ -1,3 +1,4 @@
+import { recordContext } from './context-recorder.mjs'
 import { sourcesChanged } from './sources.mjs'
 import { tr, language, loadLanguage, setLanguage } from './i18n.mjs'
 import { pickElement } from './dom.mjs'
@@ -60,6 +61,13 @@ function menus() {
       chrome.contextMenus.create({
         id: 'pick',
         title: tr('SiteAgent · 选取并复制页面元素选择器'),
+        contexts: ['page', 'link', 'selection'],
+        documentUrlPatterns: ['https://*/*'],
+      })
+    if (platform.picker)
+      chrome.contextMenus.create({
+        id: 'record-context',
+        title: tr('SiteAgent · 录制上下文提取规则'),
         contexts: ['page', 'link', 'selection'],
         documentUrlPatterns: ['https://*/*'],
       })
@@ -132,6 +140,23 @@ async function offer(tab, raw, text, warning = '', source = 'menu', frame, pick)
   chrome.runtime.sendMessage({ kind: 'offered', tabId: tab.id }).catch(() => {})
 }
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (platform.picker && info.menuItemId === 'record-context' && tab?.id && !info.frameId) {
+    chrome.scripting
+      .executeScript({
+        target: { tabId: tab.id },
+        func: recordContext,
+        args: [info.pageUrl, language, !platform.localHistory],
+      })
+      .then(async ([entry]) => {
+        if (!entry?.result || platform.localHistory) return
+        const u = new URL(info.pageUrl)
+        if (u.protocol !== 'https:' || u.port || u.username || u.password) return
+        await chrome.storage.session.set({ recordedTemplate: { host: u.hostname, template: entry.result } })
+        await chrome.runtime.openOptionsPage()
+      })
+      .catch(() => {})
+    return
+  }
   if (platform.picker && info.menuItemId === 'pick' && tab?.id && !info.frameId) {
     pickElement(tab.id, info.pageUrl, true).catch(() => {})
     return

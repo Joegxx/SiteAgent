@@ -1,7 +1,8 @@
 import { readSources } from './sources.mjs'
-import { showFloating } from './routes.mjs'
+import { resolve, showFloating } from './routes.mjs'
 import { serial } from './sync.mjs'
 import { platform } from './platform.mjs'
+import { contextURL, recordTemplate } from './context-schema.mjs'
 
 const scriptId = 'float-bridge'
 const pattern = (url) => new URL(url).origin.replace(/:\d+$/, '') + '/*'
@@ -10,7 +11,25 @@ export function floatingAllowed(rule, href, prefs = {}) {
   const pref = prefs[new URL(pattern(href)).origin]
   return pref !== false && (showFloating(rule) || pref === true)
 }
-export async function stateFor(href, tabId) {
+// Only plain quotes and narrowly scoped record headings can cross this boundary.
+// A separate policy on the child always takes precedence.
+export function embeddedQuoteAllowed(config, rule, href, frame) {
+  if (!rule?.enabled || !rule.agents.length || rule.floating !== true) return false
+  if (typeof frame !== 'string') return false
+  try {
+    const top = new URL(href)
+    const child = new URL(frame)
+    if (rule.context && (!recordTemplate(rule.context.template) || !contextURL(rule, top))) return false
+    if (top.protocol !== 'https:' || rule.host !== top.hostname || child.origin !== top.origin) return false
+    if (frame !== child.origin + child.pathname) return false
+    return resolve(config, frame).hits.every(
+      (r) => r.id === rule.id || (r.host === '*' && r.agents.length && r.floating !== false),
+    )
+  } catch {
+    return false
+  }
+}
+export async function stateFor(href, tabId, frame) {
   const { profile, floatPrefs, preferences } = await readSources(['floatPrefs', 'preferences'])
   const current = platform.activeConfig(profile)
   const page = await platform.inspectPage(current, href, 'local', tabId)
@@ -19,7 +38,8 @@ export async function stateFor(href, tabId) {
     preferences?.floating !== false &&
     page.enabled &&
     (!rule?.when || !page.issues.length) &&
-    floatingAllowed(rule, href, floatPrefs)
+    floatingAllowed(rule, href, floatPrefs) &&
+    (frame === undefined || embeddedQuoteAllowed(current, rule, href, frame))
   return { page, floating, rule }
 }
 export function injectionPatterns(config, prefs, origins) {
