@@ -399,6 +399,27 @@ export function checkParams(rule) {
           (row.format === 'content' && ['dom', 'selection'].includes(kind))),
       tr('请检查参数的必填设置和格式'),
     )
+    if (Object.hasOwn(row, 'fallback')) {
+      const f = row.fallback
+      fields(f, ['source', 'when'])
+      fields(f.when, ['source', 'equals'])
+      assert(
+        kind === 'dom' &&
+          row.required &&
+          ['digits', 'id'].includes(row.format) &&
+          paramKey(f.source) &&
+          paramKey(f.when.source) &&
+          typeof f.when.equals === 'string' &&
+          /^[A-Za-z][A-Za-z0-9_.-]{0,47}$/.test(f.when.equals) &&
+          !hasSecret(f.when.equals),
+        tr('备用取值仅支持必填的数字或标识符，请检查网址参数和条件'),
+      )
+      for (const name of [f.source, f.when.source]) {
+        const key = 'url:' + name.toLowerCase()
+        assert(!sources.has(key), tr('参数来源或传给专家的字段名重复'))
+        sources.add(key)
+      }
+    }
     if (kind === 'url') assert(paramKey(row.source), tr('请使用有效参数名，不得映射凭据或保留字段'))
     if (kind === 'dom')
       assert(safeSelector(row.source), tr('请指定安全的 CSS 选择器，例如 #case-id 或 .case > span'))
@@ -466,7 +487,7 @@ export function pageParams(rule, href, context = {}) {
     if (kind === 'url') list = u.searchParams.getAll(p.source)
     if (kind === 'fixed') list = [p.source]
     if (kind === 'selection') list = [context.selection]
-    if (kind === 'dom') list = context.dom?.[p.name] ?? []
+    if (kind === 'dom') list = context.dom?.[p.name] ?? (p.fallback ? [null] : [])
     if (!Array.isArray(list)) list = [list]
     if (kind === 'dom' && elementPolicy) list = elementPolicy.read(p, list, u)
     const v = list[0]

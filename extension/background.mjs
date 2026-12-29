@@ -145,10 +145,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
       .executeScript({
         target: { tabId: tab.id },
         func: recordContext,
-        args: [info.pageUrl, language, !platform.localHistory],
+        args: [info.pageUrl, language, platform.recordToEditor],
       })
       .then(async ([entry]) => {
-        if (!entry?.result || platform.localHistory) return
+        if (!entry?.result || !platform.recordToEditor) return
         const u = new URL(info.pageUrl)
         if (u.protocol !== 'https:' || u.port || u.username || u.password) return
         await chrome.storage.session.set({ recordedTemplate: { host: u.hostname, template: entry.result } })
@@ -216,10 +216,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (
     message.kind === 'history' &&
     ((panel && ['load', 'save', 'new'].includes(message.action)) ||
-      (options && ['clear', 'prune'].includes(message.action)) ||
+      (options && ['clear', 'prune', 'setHistory'].includes(message.action)) ||
       (viewer && ['delete', 'clear', 'sweep', 'follow', 'recover-owner'].includes(message.action)))
   ) {
-    if (message.action === 'clear') offers.clear()
+    if (message.action === 'clear' || message.action === 'setHistory') offers.clear()
     archive(viewer ? { ...message, viewerTab: sender.tab.id } : message).then(reply, () =>
       reply({ ok: false }),
     )

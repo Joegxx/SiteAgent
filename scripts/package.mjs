@@ -1,4 +1,4 @@
-import { sharedRuntime } from './shared-runtime.mjs'
+import { sharedRuntime, checkPackageFile } from './shared-runtime.mjs'
 import { execFileSync } from 'node:child_process'
 import { lstat, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -9,11 +9,6 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const extension = join(root, 'extension')
 const { version } = JSON.parse(await readFile(join(extension, 'manifest.json'), 'utf8'))
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version')
-
-// Check both bundles before writing them, including tests and documentation.
-// Never include a matched value in an error.
-const credential =
-  /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\bBearer\s+[\w.-]{24,}|\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w.-]{20,}|\beyJ[\w-]{10,}\.[\w-]{8,}\.[\w-]{8,}|\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|token)['"]?\s*[:=]\s*['"][a-z\d_.-]{24,}['"]/i
 
 // Keep the release allowlist explicit. Never archive a working directory recursively.
 const notices = ['LICENSE', 'NOTICE']
@@ -46,6 +41,8 @@ const source = [
   'server/setup.mjs',
   'tests/browser.cjs',
   'tests/context-browser.cjs',
+  'tests/history-browser.cjs',
+  'tests/history.test.mjs',
   'tests/config.test.mjs',
   'tests/features.test.mjs',
   'tests/protocols.test.mjs',
@@ -59,8 +56,7 @@ const source = [
 for (const file of [...notices, ...source]) {
   const path = join(root, file)
   if (!(await lstat(path)).isFile()) throw Error('Unexpected file ' + file)
-  if (!/\.(png|gif)$/.test(file) && credential.test(await readFile(path, 'utf8')))
-    throw Error('Possible credential in ' + file)
+  checkPackageFile(file, await readFile(path))
 }
 await mkdir(join(root, 'dist'), { recursive: true })
 async function bundle(name, cwd, files) {

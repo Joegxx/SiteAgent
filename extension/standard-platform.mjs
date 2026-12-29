@@ -8,9 +8,24 @@ import { inspectPage } from './page.mjs'
 import { bindingKey } from './connections.mjs'
 import { execute, historyMessages } from './protocols.mjs'
 
+import { createHistory } from './history-store.mjs'
+import { key } from './task-context.mjs'
+import { setupHistoryMenu } from './history-menu.mjs'
+
+const localHistory = createHistory({
+  optional: true,
+  scopeFields: (rule, agent) => [rule.additionalPaths, rule.isolatePaths, rule.context, agent.taskMode],
+  // Bind the contract to this chat and the original authorization. Do not
+  // persist the token or a reusable cross-chat credential identifier.
+  proof: (id, token) => (token ? key(JSON.stringify([id, token])) : null),
+})
+
 export const platform = Object.freeze({
   storageKey: 'profile',
   picker: true,
+  recordToEditor: true,
+  localHistory,
+  setupPanel: (current) => setupHistoryMenu(current, localHistory),
   // Some servers answer without returning a reusable conversation identifier.
   needsTask: (agent, sessionId) => !agent.taskMode && !sessionId && taskDefault(agent) === 'first',
   threadIdentity: (_agent, c) => [c.kind, c.url, c.model, c.auth],

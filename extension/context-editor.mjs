@@ -48,6 +48,7 @@ export function starterTemplates() {
       },
       outputs: [output('node', 'active_node', { format: 'text' })],
     },
+    { id: 'fields', name: tr('仅参数授权'), modes: ['text'], outputs: [] },
   ].map((t) => ({ version: 1, excerpt: 0, ...t }))
 }
 
@@ -170,6 +171,10 @@ export function contextEditor({ el, btn, field, check, agents, rule, form, recip
     root,
     draw,
     apply(row) {
+      if (row.agents.length && !preset.value && row.params?.some((p) => p.fallback)) {
+        preset.value = 'fields'
+        load(presets.find((t) => t.id === preset.value))
+      }
       if (!row.agents.length || !preset.value) return row
       if (!template || !confirmed.checked || !pins.length) {
         root.open = true

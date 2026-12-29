@@ -76,14 +76,37 @@ export function prune(rows, policy) {
   }
   return keep
 }
+export async function usesLocalHistory() {
+  const history = platform.localHistory
+  return !!history && (!history.optional || (await chrome.storage.local.get('keepHistory')).keepHistory === true)
+}
+
+// Changing modes discards the previous archive. In particular, never copy
+// chats sent before consent into persistent storage. Fence both storage areas
+// against late replies, including after an immediate switch back.
+async function setHistory(enabled, current, threads) {
+  if (!platform.localHistory?.optional || typeof enabled !== 'boolean') return { ok: false }
+  if (enabled === current) return { ok: true }
+  if (threads.some((r) => r.dialog.turns.some((t) => t.pending))) return { ok: false, busy: true }
+  const { local, session } = chrome.storage
+  const [a, b] = await Promise.all([local.get('historyEpoch'), session.get('historyEpoch')])
+  const reset = { threads: [], historyEpoch: Math.max(a.historyEpoch || 0, b.historyEpoch || 0) + 1 }
+  await session.set(reset)
+  await local.set({ ...reset, keepHistory: enabled })
+  return { ok: true }
+}
 // Only the service worker writes the archive. Epoch invalidates late replies after a clear.
 let pipeline = Promise.resolve()
 export function archive(message) {
   const task = async () => {
-    const history = platform.localHistory
+    const history = (await usesLocalHistory()) ? platform.localHistory : null
     const storage = history ? chrome.storage.local : chrome.storage.session
     const { threads = [], historyEpoch = 0 } = await storage.get(['threads', 'historyEpoch'])
     const { action, key, tabId, scope, dialog, epoch } = message
+    if (action === 'setHistory') return setHistory(message.enabled, !!history, threads)
+    if (message.persistent !== undefined && message.persistent !== !!history) return { ok: false }
+    if (!history && (message.viewerTab != null || ['restart', 'recover', 'sweep'].includes(action)))
+      return { ok: false }
     if (action === 'clear') {
       const account = history && message.viewerTab != null ? await history.currentAccount() : null
       const kept =

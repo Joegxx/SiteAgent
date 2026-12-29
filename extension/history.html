@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>历史会话 · SiteAgent</title>
+    <link rel="icon" href="bridge.svg" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="panel.css" />
+    <link rel="stylesheet" href="history.css" />
+  </head>
+  <body class="historyPage">
+    <div class="historyTop">
+      <img src="bridge.svg" alt="" />
+      <strong id="product">SiteAgent</strong><span class="slash">/</span>
+      <h1 id="title">历史会话</h1>
+      <button id="settings">历史与隐私</button>
+    </div>
+    <div class="historyLayout">
+      <aside id="sidebar">
+        <div class="tools">
+          <input
+            type="search"
+            autocomplete="off"
+            id="search"
+            placeholder="搜索提问、回复或会话 ID"
+            aria-label="搜索历史会话"
+          />
+          <select id="expert" aria-label="筛选专家"></select>
+          <div class="counts">
+            <small id="total" role="status"></small><button id="clearAll">清空历史</button>
+          </div>
+        </div>
+        <nav id="historyList" aria-label="历史会话"></nav>
+      </aside>
+      <main class="historyDetail">
+        <div class="detailTop">
+          <button id="back">返回列表</button>
+          <div class="summary">
+            <h2 id="subject"></h2>
+            <p id="metadata"></p>
+          </div>
+          <button id="deleteChat">删除会话</button>
+        </div>
+        <div id="transcript" tabindex="0"></div>
+        <section class="historyNote">
+          <div id="composer" hidden>
+            <textarea
+              id="question"
+              rows="2"
+              maxlength="6000"
+              aria-label="继续追问"
+              placeholder="继续追问…"
+            ></textarea>
+            <button type="button" id="send"></button>
+          </div>
+          <div id="historyHint">
+            <details id="original" hidden>
+              <summary>原始参数</summary>
+              <div id="savedFields"></div>
+            </details>
+            <span id="privacy" role="status"></span>
+          </div>
+        </section>
+      </main>
+    </div>
+    <p id="feedback" role="status" hidden></p>
+    <script type="module" src="history.mjs"></script>
+  </body>
+</html>

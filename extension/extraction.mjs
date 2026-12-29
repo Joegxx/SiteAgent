@@ -64,3 +64,28 @@ export function compileExtraction(extract) {
     return cursor === text.length && output ? output : null
   }
 }
+
+// Only a successful selector read with zero matches permits a URL lookup.
+// Missing permission, hidden content, invalid text and duplicates fail closed.
+export function readElement(p, list, url) {
+  if (list.length === 0 && p.fallback) {
+    const { source, when } = p.fallback
+    const types = url.searchParams.getAll(when.source)
+    return types.length === 1 && types[0] === when.equals ? url.searchParams.getAll(source) : []
+  }
+  return list.length === 1 && p.extract ? [compileExtraction(p.extract)(list[0])] : list
+}
+
+export function checkFallbackScope(rule) {
+  const fields = rule.params?.filter((p) => p.fallback)
+  if (!fields?.length) return
+  const c = rule.context
+  if (
+    !c?.paths ||
+    c.prefix ||
+    !rule.agents.length ||
+    !rule.agents.every((id) => c.agents.some((pin) => pin.id === id)) ||
+    (rule.sessionKeys && !fields.every((p) => rule.sessionKeys.includes(p.name)))
+  )
+    throw Error(tr('请为备用参数授权精确路径和全部接收目标，并用它区分会话'))
+}

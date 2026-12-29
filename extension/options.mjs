@@ -1,3 +1,4 @@
+import { historyPreference } from './history-menu.mjs'
 import { tr, initPage } from './i18n.mjs'
 import { mount, tip } from './editor.mjs'
 import { platform } from './platform.mjs'
@@ -8,7 +9,7 @@ import { registryUI } from './registry-ui.mjs'
 import { protocols, hostAccess, bindingKey, validToken } from './connections.mjs'
 import { prefs } from './prefs.mjs'
 import { showFloating, defaultRetention } from './routes.mjs'
-import { limits, byteSize } from './threads.mjs'
+import { limits, byteSize, usesLocalHistory } from './threads.mjs'
 
 const $ = (id) => document.getElementById(id)
 const local = chrome.storage.local
@@ -25,6 +26,7 @@ await initPage(() => {
   return false
 }, platform.defaultLanguage)
 await platform.setupOptions?.({ tip })
+const historySetting = platform.localHistory?.optional && historyPreference($('usage'), tip)
 function navigate() {
   const page = buttons.find((b) => b.dataset.page === location.hash.slice(1))?.dataset.page || 'catalog'
   for (const b of buttons) {
@@ -230,7 +232,9 @@ $('addSite').onsubmit = async (e) => {
 }
 const capKeys = ['chats', 'turns', 'kb']
 async function usage() {
-  const { threads = [] } = await (platform.localHistory ? local : session).get('threads')
+  const keep = await usesLocalHistory()
+  if (historySetting) historySetting(keep)
+  const { threads = [] } = await (keep ? local : session).get('threads')
   $('usage').textContent =
     tr('当前 ') +
     threads.length +
@@ -281,10 +285,11 @@ $('saveLimits').onclick = () => {
 $('defaultLimits').onclick = () => applyLimits(null)
 const clear = () => chrome.runtime.sendMessage({ kind: 'history', action: 'clear' })
 $('clear').onclick = async () => {
-  if (!confirm(platform.localHistory?.clearPrompt || tr('清除所有标签页中的专家对话和临时引用？'))) return
+  const history = (await usesLocalHistory()) ? platform.localHistory : null
+  if (!confirm(history?.clearPrompt || tr('清除所有标签页中的专家对话和临时引用？'))) return
   tip(
     (await clear())?.ok
-      ? platform.localHistory?.cleared || tr('已清除本机临时对话。')
+      ? history?.cleared || tr('已清除本机临时对话。')
       : tr('未能清除对话，请重试。'),
   )
 }
@@ -295,7 +300,7 @@ $('workspace').hidden = false
 $('pages').hidden = false
 navigate()
 async function openRecording() {
-  if (platform.localHistory || $('modal').open || document.hidden) return
+  if (!platform.recordToEditor || $('modal').open || document.hidden) return
   const { recordedTemplate } = await session.get('recordedTemplate')
   if (!recordedTemplate || $('modal').open) return
   await session.remove('recordedTemplate')
@@ -307,7 +312,7 @@ $('modal').addEventListener('close', openRecording)
 await openRecording()
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area === 'session' && changes.recordedTemplate?.newValue) openRecording()
-  if (area === (platform.localHistory ? 'local' : 'session') && changes.threads) usage()
+  if (changes.threads || (area === 'local' && changes.keepHistory)) usage()
   if (area !== 'local') return
   if (changes.preferences) renderSettings(changes.preferences.newValue)
   if (changes.preferences || changes.floatPrefs) updateSites()

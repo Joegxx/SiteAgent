@@ -17,7 +17,7 @@ import { quotePreview, sentQuote } from './quote-preview.mjs'
 import { platform } from './platform.mjs'
 import { choiceLabel, sourceLabel, sameData } from './labels.mjs'
 import { bindingKey, hostAccess } from './connections.mjs'
-import { scopeFor, threadKey, compact } from './threads.mjs'
+import { scopeFor, threadKey, compact, usesLocalHistory } from './threads.mjs'
 import { prefs, applyTheme, shouldSend, icon } from './prefs.mjs'
 import { markdown } from './markdown.mjs'
 
@@ -35,9 +35,10 @@ const el = (tag, cls, text) => {
   return n
 }
 const runtime = (message) => chrome.runtime.sendMessage(message)
-const historyCall = (message) => runtime({ kind: 'history', ...message })
-const archiveKey = platform.localHistory?.key || ((key) => key)
-const archiveArea = platform.localHistory ? 'local' : 'session'
+const persistent = (await usesLocalHistory()) ? platform.localHistory : null
+const historyCall = (message) => runtime({ kind: 'history', persistent: !!persistent, ...message })
+const archiveKey = persistent?.key || ((key) => key)
+const archiveArea = persistent ? 'local' : 'session'
 const drafts = new Map(),
   jobs = new Map(),
   selected = new Map()
@@ -272,7 +273,7 @@ function write(d, action = 'save') {
     key: d.key,
     scope: d.scope,
     agentId: d.agent.id,
-    ...(platform.localHistory ? { meta: d.historyMeta, recordId: d.recordId } : {}),
+    ...(persistent ? { meta: d.historyMeta, recordId: d.recordId } : {}),
     epoch: d.epoch,
     dialog: action === 'save' ? compact(d) : undefined,
   })
@@ -367,14 +368,14 @@ async function reconcilePage(stamp, askFor, navigation, from) {
   // follow-up. Use only the original approved fields, never the active page.
   const archived = restored.row
   if (
-    platform.localHistory &&
+    persistent &&
     archived?.context?.values &&
     !archived.dialog.taskContext &&
     !isFirstTurn(agent, archived.dialog)
   ) {
     const { values, selection = '' } = archived.context
     archived.dialog.taskContext = (
-      await platform.localHistory.taskContext(null, rule, values, selection, null)
+      await persistent.taskContext(null, rule, values, selection, null)
     ).next
   }
   if (stamp !== generation) return
@@ -432,7 +433,7 @@ async function reconcilePage(stamp, askFor, navigation, from) {
   d.hostGranted = hostGranted
   if (!changed) d.draft = $('text').value
   current = d
-  if (interrupted && platform.localHistory) write(d)
+  if (interrupted && persistent) write(d)
   selected.set(scope, agent.id)
   if (selected.size > 60) selected.delete(selected.keys().next().value)
   const valid =
@@ -550,9 +551,9 @@ function problem(e) {
 async function send() {
   const d = current
   if (!d || jobs.has(d.key) || d.following) return
-  if (!platform.localHistory) return sendCurrent(d)
+  if (!persistent) return sendCurrent(d)
   const id = (d.recordId ||= crypto.randomUUID())
-  return platform.localHistory.exclusive(
+  return persistent.exclusive(
     id,
     () => {
       if (d === current && d.recordId === id && !jobs.has(d.key) && !d.following) return sendCurrent(d)
@@ -641,15 +642,19 @@ async function sendCurrent(d) {
       reference,
       taskContext?.changed || platform.needsTask?.(d.agent, sessionId),
     )
-    if (platform.localHistory) d.historyMeta = platform.localHistory.describe({ ...d, quote })
+    if (persistent) {
+      const nonce = persistent.proof ? await persistent.proof(d.recordId, token) : d.nonce
+      signal.throwIfAborted()
+      d.historyMeta = persistent.describe({ ...d, quote, nonce })
+    }
     const history = multi ? platform.history(d.turns, c) : []
     turn = {
       question,
-      quote: platform.localHistory ? sentQuote(quote, reference) : quote,
+      quote: persistent ? sentQuote(quote, reference) : quote,
       ...(opening ? { opening } : {}),
       answer: '',
       messageId: crypto.randomUUID(),
-      ...(platform.localHistory ? { at: Date.now() } : {}),
+      ...(persistent ? { at: Date.now() } : {}),
       pending: true,
     }
     d.turns.push(turn)
@@ -683,7 +688,7 @@ async function sendCurrent(d) {
       emit: timeout.receive((value, replace) => {
         const firstChunk = !turn.answer
         turn.answer = (replace ? '' : turn.answer) + value
-        if (platform.localHistory && !signal.aborted) {
+        if (persistent && !signal.aborted) {
           if (firstChunk) write(d)
           else if (!partialSave)
             partialSave = setTimeout(() => {
@@ -828,6 +833,7 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => {
   if (change.status === 'loading' || change.url) refresh(true, undefined, true)
 })
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && platform.localHistory?.optional && changes.keepHistory) return location.reload()
   if (area === 'session' && platform.accountKey && changes[platform.accountKey]) {
     const last = account
     account = changes[platform.accountKey].newValue
@@ -859,7 +865,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         (!platform.visibleThread || platform.visibleThread(row, account)),
     )
     if (
-      (platform.localHistory &&
+      (persistent &&
         row &&
         (!sameData(current.turns, row.dialog.turns) ||
           !sameData(current.sessionId, row.dialog.sessionId) ||

@@ -288,7 +288,7 @@ export function mount(initial, { mode, apply, combine }) {
           root,
         )
         input.oninput = preview
-        input.placeholder = p.source
+        input.placeholder = p.fallback ? tr('留空模拟元素不存在') : p.source
       }
     }
     const inputs = root.querySelectorAll('input')
@@ -710,7 +710,7 @@ export function mount(initial, { mode, apply, combine }) {
               ),
         )
         const extraction = el('details', null, 'extract')
-        extraction.open = !!(p.watch || p.extract)
+        extraction.open = !!(p.watch || p.extract || p.fallback)
         extraction.append(el('summary', tr('提取与监听')))
         const watch = check(tr('监听页面变化'), p.watch, extraction)
         watch.className = 'watchElement'
@@ -723,6 +723,20 @@ export function mount(initial, { mode, apply, combine }) {
         capture.max = 8
         capture.className = 'extractGroup'
         extraction.append(el('p', tr('只支持非嵌套分组。监听仅在侧栏打开时生效，页面变化不会发起提问。')))
+        const fallback = check(tr('元素不存在时，按条件读取网址参数'), !!p.fallback, extraction)
+        fallback.className = 'useFallback'
+        const alternate = el('div')
+        const urlField = field(tr('备用网址参数'), 'input', p.fallback?.source || '', alternate)
+        const guard = field(tr('查询类型参数'), 'input', p.fallback?.when.source || '', alternate)
+        const expected = field(tr('匹配值'), 'input', p.fallback?.when.equals || '', alternate)
+        urlField.placeholder = 'recordId'
+        guard.placeholder = 'type'
+        expected.placeholder = 'record'
+        for (const item of [urlField, guard, expected]) item.maxLength = 48
+        alternate.append(el('p', tr('仅用于必填的数字或标识符。隐藏、重复、格式错误的元素不会触发备用取值。请核对精确路径和所有接收目标。')))
+        extraction.append(alternate)
+        fallback.onchange = () => { alternate.hidden = !fallback.checked }
+        fallback.onchange()
         row.append(help, extraction)
         function sourceControls() {
           const dom = kind.value === 'dom',
@@ -755,6 +769,14 @@ export function mount(initial, { mode, apply, combine }) {
           format: format.value,
           required: required.checked,
           ...(kind.value === 'dom' && watch.checked ? { watch: true } : {}),
+          ...(kind.value === 'dom' && fallback.checked
+            ? {
+                fallback: {
+                  source: urlField.value.trim(),
+                  when: { source: guard.value.trim(), equals: expected.value.trim() },
+                },
+              }
+            : {}),
           ...(kind.value === 'dom' && pattern.value
             ? { extract: { pattern: pattern.value, group: capture.valueAsNumber } }
             : {}),

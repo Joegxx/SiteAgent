@@ -35,7 +35,7 @@
 <main>
   <nav aria-label="Language"><b><a href="https://github.com/Joegxx/SiteAgent">SiteAgent</a></b><a href="#en" lang="en">English</a><a href="#zh" lang="zh-CN">简体中文</a></nav>
   <section id="en" lang="en">
-    <div class="label">SiteAgent for Chrome · 0.7.0 · Updated December 28, 2026</div>
+    <div class="label">SiteAgent for Chrome · 0.8.0 · Updated December 29, 2026</div>
     <h1>Privacy policy</h1>
     <p class="lead">You choose which AI service receives your questions. Check the destination, quote and page fields in the side panel before you send. Opening the panel alone does not send a question.</p>
 
@@ -51,10 +51,12 @@
 
     <h2>What stays in Chrome</h2>
     <p>Local extension storage keeps your rules, prompts, agent and source settings, cached configurations, sync status and preferences across restarts. They remain until you change or remove them or remove the extension. Keep secrets out of prompts and rules. Exported configurations and templates may contain site names, instructions and field mappings. Review them before sharing and delete exported files separately.</p>
-    <p>Browser session storage holds personal agent keys, configuration credentials and temporary conversations. By default, chat retention is limited to 10 conversations, 20 turns per conversation and 1,024 KB in total. Settings may change these limits. Closing a tab clears its conversations. Restarting Chrome or reloading the extension clears session storage.</p>
+    <p>Browser session storage holds personal agent keys, configuration credentials and temporary conversations. By default, chat retention is limited to 10 conversations, 20 turns per conversation and 1,024 KB in total. Settings may change these limits. Closing a tab clears its temporary conversations. Restarting Chrome or reloading the extension clears session storage.</p>
 
+    <p>Saving chat history is optional and off by default. If you opt in, new chats stay in local extension storage after Chrome closes. A record may include messages, quotes, prompts, approved fields, a matched host and path, timestamps, message and conversation IDs, and a per-chat digest for checking the original authorization. Your personal key remains in session storage. Anyone with access to this Chrome profile can read saved chats. Viewing a record does not contact the agent. Sending a follow-up uses the original destination, saved context and current authorization.</p>
+    <p>Approved rules can use a named query parameter when a page element is absent and a configured condition matches. The rule must specify the exact HTTPS paths, field and approved destinations.</p>
     <h2>Your controls</h2>
-    <p>Use Preferences → Clear chats to delete temporary chats. You can also reduce retention, turn off the selection button, block sites with rules, remove an agent authorization or disconnect a configuration source. Manage site access in Chrome’s extension settings. Clearing local data does not erase records a remote service retains. For those records, contact the service operator.</p>
+    <p>Use Preferences → Clear chats to delete conversations or remove a saved chat from History. Turning history on clears temporary chats. Turning it off deletes saved chats. Lower limits can remove older records. You can also reduce retention, turn off the selection button, block sites with rules, remove an agent authorization or disconnect a configuration source. Manage site access in Chrome’s extension settings. Clearing local data does not erase records a remote service retains. For those records, contact the service operator.</p>
 
     <h2>Limited Use and contact</h2>
     <p>SiteAgent’s use and transfer of information obtained through Google APIs complies with the Chrome Web Store User Data Policy, including its <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Limited Use requirements</a>. We use data only to provide and support the features described here. We do not sell it, use it for advertising or credit decisions, or permit human review except as allowed under that policy.</p>
@@ -64,7 +66,7 @@
   </section>
 
   <section id="zh" lang="zh-CN">
-    <div class="label">SiteAgent Chrome 扩展 · 0.7.0 · 更新于 2026 年 12 月 28 日</div>
+    <div class="label">SiteAgent Chrome 扩展 · 0.8.0 · 更新于 2026 年 12 月 29 日</div>
     <h1>隐私政策</h1>
     <p class="lead">你决定由哪个 AI 服务接收问题。发送前，请在侧栏检查目标、引用和页面参数。仅打开侧栏不会向 AI 服务提交问题。</p>
 
@@ -80,10 +82,12 @@
 
     <h2>浏览器中保存什么</h2>
     <p>扩展在本机持久保存规则、提示词、助手和来源设置、配置快照、同步状态及个人偏好。这些信息会保留到你更改、移除相应内容或卸载扩展。请勿把密钥写进规则或提示词。导出的配置和模板可能包含站点名称、指令和字段映射，分享前请检查，导出文件需要单独删除。</p>
-    <p>个人助手密钥、配置中心凭据和临时对话使用浏览器会话存储。默认最多保留 10 个对话、每个对话 20 轮，总计 1,024 KB。实际限制取决于配置。关闭标签页会清理该页的对话。重启浏览器或重新加载扩展会清空会话存储。</p>
+    <p>个人助手密钥、配置中心凭据和临时对话使用浏览器会话存储。默认最多保留 10 个对话、每个对话 20 轮，总计 1,024 KB。实际限制取决于配置。关闭标签页会清理该页的临时对话。重启浏览器或重新加载扩展会清空会话存储。</p>
 
+    <p>本机历史默认关闭。开启后，新对话将保存在扩展的本机存储中，关闭浏览器后仍保留。记录可能包含问答、引用、提示词、获准读取的页面字段、匹配站点和路径、时间、消息及会话标识，以及逐条会话生成的授权校验摘要。个人密钥仍只保存在会话存储中。能使用此 Chrome 个人资料的人也能查看历史。打开记录不会请求助手，发送追问时会使用原目标、原上下文和当前授权。</p>
+    <p>对于已授权的精确 HTTPS 路径，规则可以指定在页面元素不存在且条件匹配时读取某个网址查询参数。规则需要明确指定字段和接收目标。</p>
     <h2>如何管理和删除数据</h2>
-    <p>在「偏好设置」中点击「清除对话」可删除临时问答。你也可以降低保留上限、关闭划词按钮、设置禁止调用的网站、移除助手授权或断开配置来源。在 Chrome 的扩展管理页可以调整网站访问权限。清理本机数据不会删除远程服务已保存的记录。如需处理远程记录，请联系对应服务方。</p>
+    <p>在「偏好设置」中点击「清除对话」可清空对话，也可以在历史页单独删除某条记录。开启本机历史会清空临时对话，关闭会删除已存的本机历史，降低保留上限会清理较早的记录。你也可以降低保留上限、关闭划词按钮、设置禁止调用的网站、移除助手授权或断开配置来源。在 Chrome 的扩展管理页可以调整网站访问权限。清理本机数据不会删除远程服务已保存的记录。如需处理远程记录，请联系对应服务方。</p>
 
     <h2>有限使用承诺与联系方式</h2>
     <p>SiteAgent 对通过 Google API 获得的信息的使用和传输遵守 Chrome 网上应用店用户数据政策，包括其中的<a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">有限使用要求</a>。我们仅将数据用于提供和维护以上功能，不出售数据，不用于广告或信用评估。仅在政策允许的情形下才可由人工查看用户数据。</p>

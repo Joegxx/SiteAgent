@@ -2,7 +2,7 @@
 import { tr } from './i18n.mjs'
 import { protocols, endpoint } from './connections.mjs'
 
-import { compileExtraction } from './extraction.mjs'
+import { compileExtraction, readElement, checkFallbackScope } from './extraction.mjs'
 
 export const targetFields = () => ['connection']
 export const extraSecret = () => false
@@ -22,21 +22,18 @@ export const elementPolicy = {
       compileExtraction(p.extract)
       if (hasSecret(p.extract.pattern)) throw Error(tr('正则表达式中不能包含凭据。'))
     }
-    return ['extract', 'watch'].filter((k) => Object.hasOwn(p, k))
+    return ['extract', 'watch', 'fallback'].filter((k) => Object.hasOwn(p, k))
   },
-  validate(rule) {
-    if (rule.params?.some((p) => p.fallback)) throw Error(tr('请检查页面元素设置'))
-  },
+  validate: checkFallbackScope,
   allowed(rule, u) {
+    if (rule.params?.some((p) => p.fallback) && (!rule.context?.paths || rule.context.prefix)) return false
     return (
       !rule.params?.some((p) => p.kind === 'dom' && (p.watch || p.extract)) ||
       u.origin === 'https://' + rule.host
     )
   },
   watch: (_, p) => p.watch === true,
-  read(p, list) {
-    return list.length === 1 && p.extract ? [compileExtraction(p.extract)(list[0])] : list
-  },
+  read: readElement,
 }
 export const retentionPolicy = { defaults: { chats: 10, turns: 20, kb: 1024 }, maxKB: 3072 }
 export function checkTarget(a, { fields, assert, label, hasSecret }) {

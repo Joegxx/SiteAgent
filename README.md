@@ -10,6 +10,14 @@ SiteAgent is a Chrome extension that connects a website to the AI agents you cho
 
 ![Choose a site template, map page fields and preview a first-turn prompt](docs/demo.gif)
 
+## 0.8.0 · Local chat history and conditional URL fields
+
+**Find a previous conversation** in **Preferences → History & privacy → Keep chat history in this browser**. Once enabled, the side panel’s History menu opens a searchable archive across tabs and restarts. Search by question, answer, session ID or a saved field, and filter by agent. Opening a transcript makes no agent request. A follow-up uses the original fields after checking the rule, destination and authorization. Reauthorize protected endpoints with the same key after a restart. If the rule, destination or key no longer matches, the transcript stays read-only.
+
+**Chats are temporary by default.** Enabling history clears temporary chats and saves only new ones. Disabling it deletes local history. Both actions ask for confirmation. Messages, quotes, opening prompts, approved fields, the matched site and path, conversation identifiers and timestamps may be visible to anyone using this Chrome profile. Leave history off on a shared profile.
+
+**Use a URL field when an element is missing.** Under **Extraction and change tracking**, enable **Use a URL parameter only when the element is absent**. For example, use a required numeric `#case-id` field to group chats. Enter `recordId`, `type` and `record` in the three alternate lookup fields. Approve exact HTTPS paths and every recipient. Choose **Page fields only** if no other selection fields are needed. Clear the simulated element in Preview and try `https://docs.example.com/cases?type=record&recordId=0042` to get `0042`. A visible match takes priority. Hidden, duplicate, unreadable or malformed nodes and ambiguous query values cannot trigger an alternate lookup.
+
 ## 0.6.0 · Live page fields and long replies
 
 - Add multiple prefixes in one rule. Deny rules win, then the longest matching path segment for a given host. Set a required session key to keep the same record across paths, or enable separate chats by matched prefix.
@@ -166,7 +174,7 @@ Block rules take precedence. Other matches use domain specificity, host length, 
 
 Requests contain the task, question, optional quote, mapped fields and applicable first-turn prompt. Multi-turn adapters may carry a conversation ID or replay up to six complete turns within roughly 10,000 characters. Basic masking cannot catch all sensitive information. Review the fields and quotes before sending. Do not put secrets in prompts, selectors or constants.
 
-Settings and configurations use `chrome.storage.local`. Agent keys, read tokens and temporary chats use `chrome.storage.session`. Reauthorize after restarting the browser or reloading the extension. Keys are bound to the source, agent, protocol, URL, model and authentication type. Use short-lived personal tokens or a gateway. Keep shared service keys on a controlled backend.
+Settings, configurations and opt-in chat history use `chrome.storage.local`. Agent keys, read tokens and temporary chats use `chrome.storage.session`. Reauthorize after restarting the browser or reloading the extension. Keys are bound to the source, agent, protocol, URL, model and authentication type. Use short-lived personal tokens for direct connections. Keep shared service keys on a controlled backend.
 
 Default retention is 10 chats, 20 turns per chat and 1,024 KB total. Users can lower the limits. Clearing local chats does not delete remote records.
 

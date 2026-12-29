@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import { sharedRuntime, adapterVersion } from '../scripts/shared-runtime.mjs'
+import { sharedRuntime, adapterVersion, checkPackageFile } from '../scripts/shared-runtime.mjs'
 import { platform } from '../extension/platform.mjs'
 import assert from 'node:assert/strict'
 import { initialConfig, checkCatalog } from '../extension/catalog.mjs'
@@ -187,7 +187,9 @@ test('Only granted sites with matching float policy are injected', () => {
 })
 
 test('shared modules use static entry points, with the local and multi-center adapter as default', async () => {
-  assert.equal(adapterVersion, 5)
+  assert.equal(adapterVersion, 6)
+  for (const file of ['history-store.mjs', 'history.html', 'history.mjs', 'history-chat.mjs'])
+    assert(sharedRuntime.includes(file))
   assert.equal(platform.storageKey, 'profile')
   assert.equal(platform.picker, true)
   assert(Object.isFrozen(platform))
@@ -204,5 +206,15 @@ test('shared modules use static entry points, with the local and multi-center ad
         name + ' requires an undeclared dependency ' + dep,
       )
     }
+  }
+})
+
+test('Release checks reject secrets in both runtime and source without logging their values', () => {
+  const secret = crypto.randomUUID()
+  for (const value of ['Bearer ' + secret, JSON.stringify({ access: secret }), 'sk-' + secret]) {
+    assert.throws(
+      () => checkPackageFile('fixture.mjs', Buffer.from(value)),
+      (e) => e.message.includes('fixture.mjs') && !e.message.includes(secret),
+    )
   }
 })

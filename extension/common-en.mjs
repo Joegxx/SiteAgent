@@ -1,4 +1,12 @@
 export default {
+  "留空模拟元素不存在": "Leave blank to simulate a missing element",
+  "匹配值": "Matching value",
+  "备用取值仅支持必填的数字或标识符，请检查网址参数和条件": "Use a required numeric or ID field and check the alternate URL parameter and condition.",
+  "请为备用参数授权精确路径和全部接收目标，并用它区分会话": "Approve exact paths and all destinations for the alternate parameter, and include it in the conversation scope.",
+  "仅参数授权": "Page fields only",
+  "元素不存在时，按条件读取网址参数": "Use a URL parameter only when the element is absent",
+  "备用网址参数": "Alternate URL parameter",
+  "仅用于必填的数字或标识符。隐藏、重复、格式错误的元素不会触发备用取值。请核对精确路径和所有接收目标。": "For required numbers and IDs only. Hidden, duplicate or malformed elements never trigger fallback. Confirm exact paths and all destinations.",
   "请检查监听设置": "Check the change tracking setting",
   "请检查页面元素设置": "Check the element settings",
   "正则表达式中不能包含凭据。": "Patterns cannot contain credentials.",
