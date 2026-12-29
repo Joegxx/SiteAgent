@@ -1,0 +1,59 @@
+README.md
+  s_e8ff84e9600e68::t_28caecef5551c1 21-28
+README.zh-CN.md
+  s_e8ff84e9600e68::t_8728ac952afb82 19-26,56
+docs/privacy.html
+  s_e8ff84e9600e68::t_6cdcafee115026 38,46,67,75
+extension/background.mjs
+  s_e8ff84e9600e68::t_756ae9dbb2cc9e 1,67-73,143-159
+extension/common-en.mjs
+  s_e8ff84e9600e68::t_20cd13c5b46085 36-62
+extension/context-editor.mjs
+  s_e8ff84e9600e68::t_f7fa3227ddcb0b 1-261
+extension/context-recorder.mjs
+  s_e8ff84e9600e68::t_3d90ced339df51 1-338
+extension/editor.mjs
+  s_e8ff84e9600e68::t_a126fa7bd25eda 1,263-274,276,399,547,562,569,615,618-623,683,769,788,829,838,862-882,1066,1099,1202-1219
+extension/float.js
+  s_e8ff84e9600e68::t_8501b7d009fc82 1,7,10,20-21,27-51,59,61,66,76,78-79,81-89,92,97-98,116,124,126,130,136-178,182,185-189,191-244
+extension/floating.mjs
+  s_e8ff84e9600e68::t_e3fd98446ecb34 2,5,14-32,41-42
+extension/manifest.json
+  s_e8ff84e9600e68::t_e208b6654df032 5
+extension/options.css
+  s_e8ff84e9600e68::t_6b309fade354df 1521-1528
+extension/options.mjs
+  s_e8ff84e9600e68::t_eec6c2c02da691 297-307,309
+extension/standard-context.mjs
+  s_e8ff84e9600e68::t_503195e1abb5a6 1-2,4-34,36-88
+extension/templates.mjs
+  s_e8ff84e9600e68::t_3864247fb0748f 1,60-61,71,76-78
+package.json
+  s_e8ff84e9600e68::t_60feaea26a8f49 3,11
+scripts/package.mjs
+  s_e8ff84e9600e68::t_b0d01396de67d6 48
+scripts/shared-runtime.mjs
+  s_e8ff84e9600e68::t_1dae412d645714 29-30
+server/index.mjs
+  s_e8ff84e9600e68::t_2eb7058cbaeb87 27
+tests/context-browser.cjs
+  s_e8ff84e9600e68::t_39e7201ebcb2d6 1-163
+tests/features.test.mjs
+  s_e8ff84e9600e68::t_afe5964bf6d2cf 110-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "2dd5223fe95e6e015dfeb4b993522c853b9e9b38",
+  "prompts": {},
+  "sessions": {
+    "s_e8ff84e9600e68": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bcc1-bc9d-75c2-88f0-312cd7b1b6a9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Joegxx <30525221+Joegxx@users.noreply.github.com>"
+    }
+  }
+}
