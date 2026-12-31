@@ -17,7 +17,8 @@ const runtime = [
   'manifest.json',
   '_locales/en/messages.json',
   '_locales/zh_CN/messages.json',
-  ...['agent-schema', 'endpoints', 'platform'].map((name) => name + '.mjs'),
+  'starter.css',
+  ...['agent-schema', 'endpoints', 'platform', 'starter', 'free-models', 'vault'].map((name) => name + '.mjs'),
 ]
 const source = [
   'README.md',
@@ -25,6 +26,7 @@ const source = [
   'docs/.nojekyll',
   'docs/index.html',
   'docs/privacy.html',
+  'docs/chrome-web-store.md',
   'docs/demo.gif',
   'docs/catalog.example.json',
   'docs/local.png',
@@ -49,6 +51,7 @@ const source = [
   'tests/registry.test.mjs',
   'tests/server.test.mjs',
   'tests/site.test.mjs',
+  'tests/starter.test.mjs',
   'tests/sync.test.mjs',
   'tests/threads.test.mjs',
   ...runtime.map((name) => 'extension/' + name),

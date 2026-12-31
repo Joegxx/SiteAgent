@@ -58,6 +58,9 @@ body {
     14px/1.6 -apple-system,
     BlinkMacSystemFont,
     'PingFang SC',
+    'Segoe UI',
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
     system-ui,
     sans-serif;
 }
@@ -120,5 +123,24 @@ a {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  button[aria-pressed='true'],
+  [aria-current='true'],
+  [aria-selected='true'] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  button:disabled {
+    color: GrayText;
+    opacity: 1;
   }
 }

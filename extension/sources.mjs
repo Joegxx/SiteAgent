@@ -6,6 +6,7 @@ import { profileView } from './sync.mjs'
 const keys = [platform.storageKey, ...(platform.extraKeys || [])]
 export const sourcesChanged = (changes) => keys.some((k) => Object.hasOwn(changes, k))
 export async function readSources(extra = []) {
-  const state = await chrome.storage.local.get([...keys, ...extra])
+  const store = extra.includes('threads') && platform.historyStorage
+  const state = await (store || chrome.storage.local).get([...keys, ...extra])
   return { ...state, profile: platform.projectProfile?.(state) ?? profileView(state[platform.storageKey]) }
 }

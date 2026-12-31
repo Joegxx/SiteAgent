@@ -15,6 +15,21 @@ export function titleOf(row) {
     .trim()
     .slice(0, 150)
 }
+export function matchesChat(row, q) {
+  const hit = (text) => typeof text === 'string' && text.toLowerCase().includes(q)
+  return (
+    !q ||
+    [
+      row.id,
+      row.title,
+      row.agentName,
+      row.business,
+      row.dialog.sessionId,
+      ...Object.values(row.context?.values || {}),
+    ].some(hit) ||
+    row.dialog.turns.some((turn) => [turn.question, turn.quote, turn.answer, turn.opening].some(hit))
+  )
+}
 export function stamp(time, full = false) {
   if (!time) return ''
   const date = new Date(time)
@@ -35,113 +50,241 @@ export function openHistory(id) {
     url: chrome.runtime.getURL('history.html') + (id ? '#' + encodeURIComponent(id) : ''),
   })
 }
-export function setupHistoryMenu(current, history, accountKey) {
-  const style = element('link')
-  style.rel = 'stylesheet'
-  style.href = 'history.css'
-  document.head.append(style)
-  const wrap = element('div', null, 'historyNav'),
-    button = element('button', msg('历史会话', 'History'))
-  const menu = element('section'),
-    list = element('div'),
-    all = element('button', msg('查看全部历史', 'View all history'))
-  const heading = element('div', null, 'recentHeading')
-  button.id = 'recentHistory'
-  button.append(icon('down'))
-  button.setAttribute('aria-controls', 'historyMenu')
-  menu.id = 'historyMenu'
-  menu.setAttribute('aria-label', msg('最近会话', 'Recent chats'))
-  all.id = 'allHistory'
-  all.append(icon('arrow'))
-  menu.append(heading, list, all)
-  wrap.append(button, menu)
-  document.getElementById('options').before(wrap)
-  let generation = 0
-  function close() {
-    generation++
-    button.setAttribute('aria-expanded', 'false')
-    menu.hidden = true
-    list.replaceChildren()
+export function popup(button, id, title, prepare) {
+  const menu = element('section', null, 'popup')
+  const heading = element('div', null, 'menuHead')
+  const caption = element('small')
+  const close = element('button', null, 'icon')
+  close.setAttribute('aria-label', msg('关闭', 'Close'))
+  close.append(icon('close'))
+  menu.id = id
+  menu.popover = 'auto'
+  menu.setAttribute('aria-label', title)
+  button.popoverTargetElement = close.popoverTargetElement = menu
+  button.setAttribute('aria-controls', id)
+  button.setAttribute('aria-expanded', 'false')
+  heading.append(element('strong', title), caption, close)
+  menu.append(heading)
+  document.body.append(menu)
+  menu.onbeforetoggle = (event) => {
+    const open = event.newState === 'open'
+    button.setAttribute('aria-expanded', String(open))
+    if (open) prepare(caption)
   }
-  close()
-  function go(id) {
-    close()
-    openHistory(id)
+  menu.ontoggle = () => {
+    if (menu.matches(':popover-open'))
+      (
+        menu.querySelector('input:not(:disabled), [aria-current]') ||
+        menu.querySelector('.rows button, .segments button') ||
+        close
+      ).focus()
   }
-  all.onclick = () => go()
-  async function show() {
-    const d = current(),
-      token = ++generation
-    button.setAttribute('aria-expanded', 'true')
-    menu.hidden = false
-    heading.textContent = d?.agent.name || msg('最近会话', 'Recent chats')
-    list.textContent = ''
-    const { threads = [], keepHistory } = await chrome.storage.local.get(['threads', 'keepHistory'])
-    const account = await history.currentAccount()
-    if (token !== generation || current() !== d) return
-    if (history.optional && keepHistory !== true) {
-      heading.textContent = msg('当前仅保留临时对话', 'Temporary chats only')
-      const enable = element('button', msg('设置本机历史', 'Set up local history'), 'recentRow')
-      enable.onclick = () => {
-        close()
-        chrome.tabs.create({ url: chrome.runtime.getURL('options.html#preferences') })
-      }
-      list.append(enable)
-      all.hidden = true
-      return
+  menu.onkeydown = (event) => {
+    if (event.isComposing || event.keyCode === 229) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      menu.hidePopover()
+      return button.focus()
     }
-    all.hidden = false
-    const rows = threads.filter(
-      (r) =>
-        history.visibleThread(r, account) &&
-        r.dialog.turns.length &&
-        (!d || (r.source === d.page.source && r.agentId === d.agent.id)),
-    )
-    for (const row of rows.slice(0, 8)) {
-      const item = element('button', null, 'recentRow')
-      item.dataset.chat = row.id
-      const title = element('strong', titleOf(row))
-      const label = row.business ? 'ID ' + row.business : row.title || row.agentName
-      item.append(title, element('small', label + ' · ' + stamp(row.updatedAt)))
-      if (d && row.key === d.key) {
-        item.setAttribute('aria-current', 'true')
-        title.prepend(element('span', msg('当前', 'Current')))
-      }
-      item.onclick = () => go(row.id)
-      list.append(item)
-    }
-    if (!rows.length) list.append(element('p', msg('暂无历史会话', 'No chats yet')))
+    const items = [...menu.querySelectorAll('.rows button, .segments button')]
+    if (event.key === 'Enter' && event.target.tagName === 'INPUT') return items[0]?.click()
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key) || !items.length) return
+    event.preventDefault()
+    const i = items.indexOf(event.target)
+    items[i < 0 ? 0 : (i + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
   }
-  button.onclick = () => (menu.hidden ? show() : close())
-  document.addEventListener('pointerdown', (e) => {
-    if (!wrap.contains(e.target)) close()
-  })
-  document.addEventListener('focusin', (e) => {
-    if (!wrap.contains(e.target) && !menu.hidden) close()
-  })
-  document.addEventListener('keydown', (e) => {
-    if (menu.hidden) return
-    if (e.key === 'Escape') {
-      close()
-      button.focus()
-      return
+  return menu
+}
+
+export const historyUnavailable = () =>
+  msg(
+    '无法安全读写本机历史。原记录已保留。请检查存储空间并重新加载扩展，切勿卸载或清除数据。',
+    'Local history unavailable. Your records were kept. Check free space and reload the extension. Avoid uninstalling or clearing data.',
+  )
+
+// Keep non-history notifications synchronous. A slow decryption must never
+// bring back an earlier conversation after another change or a clear.
+export function observeHistory(storage, listener, visible = () => true) {
+  if (!storage) return chrome.storage.onChanged.addListener(listener)
+  let revision = 0
+  chrome.storage.onChanged.addListener(async (changes, area) => {
+    if (area !== 'local' || !changes.threads) return listener(changes, area)
+    const stamp = ++revision
+    const { threads, ...rest } = changes
+    if (Object.keys(rest).length) listener(rest, area)
+    if (!visible()) return
+    let next
+    try {
+      next = { newValue: await storage.decode(threads.newValue) }
+    } catch {
+      next = { historyLocked: true }
     }
-    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
-    e.preventDefault()
-    const items = Array.from(menu.querySelectorAll('button')),
-      n = items.indexOf(document.activeElement)
-    items[n < 0 ? 0 : (n + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
-  })
-  new MutationObserver(close).observe(document.getElementById('name'), { childList: true })
-  document.addEventListener('visibilitychange', close)
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'session' && accountKey && changes[accountKey]) close()
-    if (area === 'local' && (changes.threads || changes.keepHistory) && !menu.hidden) show()
+    if (stamp === revision) listener({ threads: next }, area)
   })
 }
 
+export function setupHistoryMenu(current, history, accountKey, storage) {
+  document.addEventListener('visibilitychange', () => document.querySelector(':popover-open')?.hidePopover())
+  const last = document.getElementById('last')
+  const title = msg('最近会话', 'Recent chats')
+  const button = element('button')
+  button.id = 'recentHistory'
+  button.title = msg('历史会话', 'History')
+  button.setAttribute('aria-label', button.title)
+  button.append(icon('recent'), element('span', msg('历史', 'History')))
+  document.getElementById('options').before(button)
+  const menu = popup(button, 'historyMenu', title, (caption) => {
+    caption.textContent = current()?.agent.name || ''
+    search.value = ''
+    load()
+  })
+  const search = element('input')
+  search.type = 'search'
+  search.placeholder = msg('搜索最近会话', 'Search recent chats')
+  search.setAttribute('aria-label', search.placeholder)
+  search.oninput = render
+  const field = element('label', null, 'search')
+  field.append(icon('search'), search)
+  const list = element('div', null, 'rows')
+  const all = element('button', msg('查看全部历史', 'View all history'), 'more')
+  all.id = 'allHistory'
+  all.append(icon('external'))
+  all.onclick = () => go()
+  menu.append(field, list, all)
+  function go(id) {
+    menu.hidePopover()
+    openHistory(id)
+  }
+  let key,
+    home,
+    enabled,
+    rows = [],
+    generation = 0
+  function discard() {
+    rows = []
+    list.replaceChildren()
+  }
+  menu.addEventListener('toggle', (event) => {
+    if (event.newState === 'closed') discard()
+  })
+  function render() {
+    const query = search.value.trim().toLowerCase()
+    list.replaceChildren()
+    for (const row of rows) {
+      if (!matchesChat(row, query)) continue
+      const item = element('button', null, 'recentRow')
+      item.dataset.chat = row.id
+      const label = element('strong', titleOf(row))
+      if (row.key === key) {
+        item.setAttribute('aria-current', 'true')
+        label.prepend(element('span', msg('当前', 'Current')))
+      }
+      const answer = (row.dialog.turns.at(-1).answer || '')
+        .slice(0, 150)
+        .replace(/\s+/g, ' ')
+        .replaceAll('**', '')
+      const detail = [row.business && 'ID ' + row.business, answer || row.title || row.agentName]
+        .filter(Boolean)
+        .join(' · ')
+      item.append(label, element('small', stamp(row.updatedAt)), element('small', detail))
+      item.onclick = () => go(row.id)
+      list.append(item)
+    }
+    if (!list.childElementCount)
+      list.append(
+        element('p', query ? msg('未找到匹配会话', 'No matches') : msg('暂无历史会话', 'No chats yet')),
+      )
+  }
+  function showHome(items = []) {
+    last.hidden = !home || !items.length
+    last.replaceChildren()
+    if (last.hidden) return
+    const heading = element('div', title)
+    const more = element('button', msg('查看全部', 'View all'))
+    more.append(icon('external'))
+    more.onclick = all.onclick
+    heading.append(more)
+    last.append(heading)
+    for (const row of items.slice(0, 3)) {
+      const link = element('button')
+      link.append(icon('dialog'), element('span', titleOf(row)), element('small', stamp(row.updatedAt)))
+      link.onclick = go.bind(null, row.id)
+      last.append(link)
+    }
+  }
+  async function load(threads) {
+    const token = ++generation
+    const d = current()
+    field.hidden = search.disabled = !key || !enabled
+    all.hidden = !enabled
+    if (!enabled) {
+      const setup = element('button', msg('设置本机历史', 'Set up local history'))
+      setup.onclick = () => {
+        menu.hidePopover()
+        chrome.tabs.create({ url: chrome.runtime.getURL('options.html#preferences') })
+      }
+      list.replaceChildren(element('p', msg('当前仅保留临时对话', 'Temporary chats only')), setup)
+      return
+    }
+    const visible = []
+    if (key) {
+      const account = await history.currentAccount()
+      if (token !== generation) return
+      if (!threads) {
+        const state = await (storage || chrome.storage.local).get('threads')
+        if (token !== generation) return
+        if (state.historyLocked) return list.replaceChildren(element('p', historyUnavailable()))
+        threads = state.threads || []
+      }
+      if (token !== generation) return
+      for (const r of threads) {
+        if (
+          r.source === d.page.source &&
+          r.agentId === d.agent.id &&
+          history.visibleThread(r, account) &&
+          r.dialog.turns.length
+        )
+          visible.push(r)
+        if (visible.length === 8) break
+      }
+    }
+    if (home) showHome(visible)
+    if (!key || menu.matches(':popover-open')) {
+      rows = visible
+      render()
+    }
+  }
+  function invalidate(threads) {
+    generation++
+    discard()
+    showHome()
+    if (home || menu.matches(':popover-open')) load(threads)
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (
+      (area === 'session' && accountKey && changes[accountKey]) ||
+      (area === 'local' && changes.keepHistory)
+    ) {
+      menu.hidePopover()
+      key = null
+      home = false
+      invalidate()
+    } else if (area === 'local' && changes.threads) invalidate(storage ? undefined : changes.threads.newValue)
+  })
+  return (preview, persistent, allowed) => {
+    const next = allowed && persistent ? current()?.key : null
+    const visible = !!next && preview
+    if (key === next && home === visible && enabled === persistent) return
+    if (key !== next) menu.hidePopover()
+    key = next
+    home = visible
+    enabled = persistent
+    invalidate()
+  }
+}
+
 // This preference is local to this browser profile and cannot be set by a catalog.
-export function historyPreference(usage, tip) {
+export function historyPreference(usage, tip, encrypted) {
   const label = element('label', null, 'check')
   const toggle = element('input')
   toggle.type = 'checkbox'
@@ -159,6 +302,11 @@ export function historyPreference(usage, tip) {
       'Saves messages, quotes, conversation IDs and approved page fields locally. Anyone using this browser profile can view chats. Follow-ups require the original authorization.',
     ),
   )
+  if (encrypted)
+    details.textContent = msg(
+      '问答、引用、会话标识和获准的页面字段会在本机加密。重启后可在此 Chrome 个人资料中查看，追问仍需原授权。共用此资料的人也能查看记录。',
+      'Messages, quotes, chat IDs and approved fields are encrypted on this device. Anyone using this Chrome profile can read them after a restart. Follow-ups still require the original authorization.',
+    )
   usage.before(label, details, open)
   function render(enabled) {
     toggle.checked = enabled
@@ -185,6 +333,7 @@ export function historyPreference(usage, tip) {
     toggle.disabled = true
     try {
       const result = await chrome.runtime.sendMessage({ kind: 'history', action: 'setHistory', enabled })
+      if (result?.historyLocked) return tip(historyUnavailable())
       if (!result?.ok) throw Error()
     } catch {
       tip(msg('切换失败。请等回复结束后重试。', 'Could not switch. Wait for replies to finish and retry.'))

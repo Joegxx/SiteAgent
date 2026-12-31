@@ -127,6 +127,122 @@ async function run() {
       }),
     )
     const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
+    // Only the isolated fixture may approve the mock permission request.
+    const starter = await context.newPage()
+    let external = 0
+    await context.route(/^https:\/\/(?:openrouter\.ai|api\.siliconflow\.cn)\//, (r) => {
+      external++
+      return r.abort()
+    })
+    await starter.goto(new URL('options.html#starter-docs', worker.url()).href)
+    await starter.waitForSelector('#starter[open]')
+    assert.equal(await starter.locator('#starter select').last().inputValue(), 'docs')
+    const key = 'sk-or-' + randomUUID()
+    const region = starter.locator('#freeRegion')
+    const freeModel = starter.locator('#freeModel')
+    const password = starter.locator('#starter input[type=password]')
+    const agree = starter.locator('#starter input[type=checkbox]')
+    await region.selectOption('CN')
+    assert.equal(await freeModel.inputValue(), 'glm-z1-9b')
+    assert.match(await starter.innerText('#starter .check'), /隐私政策/)
+    assert(await starter.isVisible('#starter a[href$="/privacy-policy"]'))
+    assert(!(await starter.locator('#starter a[href*="openrouter.ai"]').count()))
+    await password.fill('sk-' + randomUUID())
+    await agree.check()
+    await region.selectOption('other')
+    assert.equal(await password.inputValue(), '')
+    assert(!(await agree.isChecked()))
+    assert.equal(await freeModel.inputValue(), 'glm-5-3')
+    assert(await starter.isVisible('#starter a[href="https://openrouter.ai/privacy"]'))
+    assert(await starter.isVisible('#starter a[href="https://cogito.decart.ai/legal/privacy"]'))
+    await password.fill(key)
+    assert(await starter.isDisabled('#starter .dark'))
+    await starter.check('#starter input[type=checkbox]')
+    await freeModel.selectOption('flint-1-1')
+    assert.equal(await password.inputValue(), '')
+    await password.fill(key)
+    assert(!(await starter.isChecked('#starter input[type=checkbox]')))
+    await starter.check('#starter input[type=checkbox]')
+    await starter.evaluate(() => {
+      chrome.permissions.request = async (access) => {
+        window.requested = access
+        return false
+      }
+    })
+    await starter.click('#starter .dark')
+    await starter.waitForSelector('#starter [role=alert]:not(:empty)')
+    assert.deepEqual(await starter.evaluate(() => window.requested), { origins: ['https://openrouter.ai/*'] })
+    assert(!(await worker.evaluate(async () => (await chrome.storage.local.get('profile')).profile)))
+    await starter.evaluate(() => {
+      chrome.permissions.request = async () => true
+    })
+    await starter.click('#starter .dark')
+    await starter.waitForSelector('#starter > button')
+    const storedLocal = await worker.evaluate(() => chrome.storage.local.get(null))
+    assert(!JSON.stringify(storedLocal).includes(key))
+    assert.deepEqual(
+      storedLocal.profile.local.rules.map((r) => r.agents),
+      [[], ['assistant', 'flint-1-1'], ['assistant']],
+    )
+    assert.equal(storedLocal.profile.local.agents.at(-1).connection.model, 'recursive/flint-v1.1:free')
+    assert(
+      await worker.evaluate(
+        async (value) => Object.values(await chrome.storage.session.get(null)).some((b) => b.token === value),
+        key,
+      ),
+    )
+    await starter.click('#starter > button')
+    await starter.click('[data-page=connections]')
+    const binding = '#bindings [data-agent-id=flint-1-1]'
+    assert.equal(await starter.locator(binding + ' input').count(), 0)
+    await starter.click(binding + ' button.dark')
+    await starter.waitForSelector('#starter[open]')
+    assert(!(await agree.isChecked()))
+    assert.equal(await password.inputValue(), '')
+    assert.equal(await region.count(), 0)
+    assert(await starter.isVisible('#starter a[href="https://recursive.com/legal/privacy-policy"]'))
+    await password.fill(key)
+    assert(await starter.isDisabled('#starter .dark'))
+    await starter.keyboard.press('Escape')
+    await starter.click(binding + ' button:not(.dark)')
+    await starter.waitForSelector(binding + ' button:not(.dark)', { state: 'detached' })
+    await starter.click('[data-page=catalog]')
+    await starter.click('#tryFree')
+    await region.selectOption('CN')
+    await starter.selectOption('#freeScope', 'any')
+    await password.fill(key)
+    await agree.check()
+    await starter.click('#starter .dark')
+    await starter.waitForSelector('#starter [role=alert]:not(:empty)')
+    await password.fill('sk-' + randomUUID())
+    await starter.evaluate(() => {
+      chrome.permissions.request = async (access) => {
+        window.requested = access
+        return true
+      }
+    })
+    await starter.click('#starter .dark')
+    await starter.waitForSelector('#starter > button')
+    assert.deepEqual(await starter.evaluate(() => window.requested), {
+      origins: ['https://api.siliconflow.cn/*'],
+    })
+    const localCN = await worker.evaluate(() => chrome.storage.local.get(null))
+    assert.equal(localCN.profile.local.agents.at(-1).connection.model, 'THUDM/GLM-Z1-9B-0414')
+    assert.deepEqual(
+      localCN.profile.local.rules.map((r) => r.agents),
+      [[], ['assistant', 'flint-1-1'], ['assistant', 'glm-z1-9b']],
+    )
+    assert(!JSON.stringify(localCN).includes('sk-'))
+    assert.equal(external, 0)
+    console.log('PASS Region selection, provider policies, key isolation, consent reset and reauthorization')
+    await starter.close()
+    await worker.evaluate(async () => {
+      await chrome.storage.local.remove('profile')
+      await chrome.storage.session.clear()
+    })
+    console.log(
+      'PASS Free model opt-in, denied permission, per-site alternative, session-only key and no startup request',
+    )
     const options = await context.newPage()
     await options.goto(new URL('options.html', worker.url()).href)
     await options.waitForSelector('#list .edit')

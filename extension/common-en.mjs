@@ -1,4 +1,8 @@
 export default {
+  数据库: 'Database',
+  机器人: 'Robot',
+  回到最新回复: 'Jump to latest reply',
+  发送范围: 'Destination',
   "留空模拟元素不存在": "Leave blank to simulate a missing element",
   "匹配值": "Matching value",
   "备用取值仅支持必填的数字或标识符，请检查网址参数和条件": "Use a required numeric or ID field and check the alternate URL parameter and condition.",
@@ -364,7 +368,7 @@ export default {
     'Describe the task. SiteAgent includes selected text and configured fields. Omit keys, personal data and scripts.',
   对话体验: 'Chat experience',
   专家图标: 'Agent icon',
-  星光对话: 'Sparkle',
+  对话: 'Chat',
   代码: 'Code',
   诊断: 'Diagnostics',
   指南针: 'Compass',

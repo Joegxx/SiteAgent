@@ -975,10 +975,12 @@ export function mount(initial, { mode, apply, combine }) {
       card.append(el('strong', tr('对话体验')))
       const icon = field(tr('专家图标'), 'select', '', card)
       for (const [k, label] of [
-        ['chat', tr('星光对话')],
+        ['chat', tr('对话')],
         ['code', tr('代码')],
         ['pulse', tr('诊断')],
         ['compass', tr('指南针')],
+        ['database', tr('数据库')],
+        ['bot', tr('机器人')],
       ])
         icon.add(new Option(label, k))
       icon.id = 'agentIcon'

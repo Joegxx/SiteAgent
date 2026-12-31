@@ -25,7 +25,9 @@ export const platform = Object.freeze({
   picker: true,
   recordToEditor: true,
   localHistory,
-  setupPanel: (current) => setupHistoryMenu(current, localHistory),
+  setupPanel(current) {
+    return setupHistoryMenu(current, localHistory, undefined, this.historyStorage)
+  },
   // Some servers answer without returning a reusable conversation identifier.
   needsTask: (agent, sessionId) => !agent.taskMode && !sessionId && taskDefault(agent) === 'first',
   threadIdentity: (_agent, c) => [c.kind, c.url, c.model, c.auth],
@@ -46,10 +48,13 @@ export const platform = Object.freeze({
         return saveLocal(message.snapshot)
     }
   },
-  async authorize({ agent, source, nonce }) {
+  async authorize({ agent, source, nonce, requiredConsent }) {
     const key = bindingKey(source, agent)
     const binding = (await chrome.storage.session.get(key))[key]
-    if (!binding && (source !== 'local' || agent.connection.auth !== 'none'))
+    if (
+      (requiredConsent && binding?.consent !== requiredConsent) ||
+      (!binding && (source !== 'local' || agent.connection.auth !== 'none'))
+    )
       throw Error(tr('请先在选项的「连接与凭据」中核对并授权此接口。'))
     if (binding?.nonce !== nonce) throw Error(tr('授权已变化，请核对后重新提问。'))
     return binding?.token

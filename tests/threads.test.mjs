@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { archive, prune, limits, byteSize } from '../extension/threads.mjs'
-import { shouldSend } from '../extension/prefs.mjs'
+import { shouldSend, sendChord } from '../extension/prefs.mjs'
 import { checkRetention } from '../extension/routes.mjs'
 const row = (n, count = 1, text = '答复') => ({
   tabId: n,
@@ -87,6 +87,20 @@ test('中文候选、换行和个人发送快捷键', () => {
   assert(shouldSend(event, 'enter'))
   for (const e of [{ isComposing: true }, { keyCode: 229 }, { shiftKey: true }, { ctrlKey: true }])
     assert(!shouldSend({ ...event, ...e }, 'enter'))
+  assert.equal(sendChord('Win32'), 'Ctrl + Enter')
+  assert.equal(sendChord('Windows'), 'Ctrl + Enter')
+  assert.equal(sendChord('macOS'), '⌘ + Enter')
+  assert.equal(sendChord('MacIntel'), '⌘ + Enter')
+  assert(shouldSend({ ...event, ctrlKey: true }, 'mod'))
+  for (const flag of [
+    { shiftKey: true },
+    { repeat: true },
+    { isComposing: true },
+    { keyCode: 229 },
+    { altKey: true },
+  ])
+    assert(!shouldSend({ ...event, ctrlKey: true, ...flag }, 'mod'))
+  assert(!shouldSend({ ...event, repeat: true }, 'enter'))
   assert(shouldSend({ ...event, metaKey: true }, 'mod'))
   assert(!shouldSend(event, 'mod'))
 })

@@ -1,0 +1,95 @@
+#starter {
+  width: min(556px, 94vw);
+  padding: clamp(16px, 4vw, 26px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#starter h2 {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+#starter p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#starter .choices:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 14px;
+}
+#starter .choices label:last-child {
+  grid-column: 1/-1;
+}
+#starter a {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 550;
+  text-underline-offset: 3px;
+}
+#starter label a {
+  float: right;
+}
+#starter .dataNote {
+  margin: 14px 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: #f3f7fd;
+  font-size: 14px;
+}
+#starter .dataNote p {
+  color: #435777;
+}
+#starter .policyLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 9px;
+}
+#starter .check {
+  align-items: flex-start;
+  font-weight: 450;
+  cursor: pointer;
+  margin-top: 14px;
+}
+#starter input[type='checkbox'] {
+  flex: none;
+  margin-top: 2px;
+}
+#starter [role='alert'] {
+  color: #a13d20;
+}
+#starter .actions {
+  background: white;
+  justify-content: end;
+  margin-top: 16px;
+}
+#starter > button {
+  margin-top: 18px;
+}
+#starter button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 490px) {
+  #starter .choices:not(:empty) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+@media (max-height: 760px) {
+  #starter {
+    padding: 16px 18px;
+    line-height: 1.4;
+  }
+  #starter .choices:not(:empty),
+  #starter .dataNote {
+    margin: 12px 0 10px;
+  }
+  #starter .dataNote {
+    padding: 9px 11px;
+  }
+  #starter .actions {
+    margin-top: 10px;
+  }
+}

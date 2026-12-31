@@ -78,7 +78,9 @@ export function prune(rows, policy) {
 }
 export async function usesLocalHistory() {
   const history = platform.localHistory
-  return !!history && (!history.optional || (await chrome.storage.local.get('keepHistory')).keepHistory === true)
+  return (
+    !!history && (!history.optional || (await chrome.storage.local.get('keepHistory')).keepHistory === true)
+  )
 }
 
 // Changing modes discards the previous archive. In particular, never copy
@@ -88,6 +90,13 @@ async function setHistory(enabled, current, threads) {
   if (!platform.localHistory?.optional || typeof enabled !== 'boolean') return { ok: false }
   if (enabled === current) return { ok: true }
   if (threads.some((r) => r.dialog.turns.some((t) => t.pending))) return { ok: false, busy: true }
+  if (enabled && platform.historyStorage) {
+    try {
+      await platform.historyStorage.keyFor(true)
+    } catch {
+      return { ok: false, historyLocked: true }
+    }
+  }
   const { local, session } = chrome.storage
   const [a, b] = await Promise.all([local.get('historyEpoch'), session.get('historyEpoch')])
   const reset = { threads: [], historyEpoch: Math.max(a.historyEpoch || 0, b.historyEpoch || 0) + 1 }
@@ -100,9 +109,22 @@ let pipeline = Promise.resolve()
 export function archive(message) {
   const task = async () => {
     const history = (await usesLocalHistory()) ? platform.localHistory : null
-    const storage = history ? chrome.storage.local : chrome.storage.session
-    const { threads = [], historyEpoch = 0 } = await storage.get(['threads', 'historyEpoch'])
+    const vault = history && platform.historyStorage
+    const storage = vault || (history ? chrome.storage.local : chrome.storage.session)
+    const keys = ['threads', 'historyEpoch']
+    const {
+      threads = [],
+      historyEpoch = 0,
+      historyLocked,
+    } = vault ? await vault.get(keys, true) : await storage.get(keys)
     const { action, key, tabId, scope, dialog, epoch } = message
+    // Only the confirmed, profile-wide reset in settings may discard unreadable data.
+    if (
+      historyLocked &&
+      !(action === 'setHistory' && message.enabled === false) &&
+      !(action === 'clear' && message.viewerTab == null)
+    )
+      return { ok: false, historyLocked: true }
     if (action === 'setHistory') return setHistory(message.enabled, !!history, threads)
     if (message.persistent !== undefined && message.persistent !== !!history) return { ok: false }
     if (!history && (message.viewerTab != null || ['restart', 'recover', 'sweep'].includes(action)))
@@ -152,7 +174,7 @@ export function archive(message) {
           x.tabId === tabId &&
           (key ? x.key === key : x.scope === scope),
       )
-      return { epoch: historyEpoch, row }
+      return { epoch: historyEpoch, row, ...(vault ? { encrypted: true } : {}) }
     }
     if (epoch !== historyEpoch || typeof key !== 'string' || !Number.isInteger(tabId)) return { ok: false }
     if (action === 'save' || action === 'new') {

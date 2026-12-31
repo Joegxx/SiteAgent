@@ -1,126 +1,32 @@
-/* The picker belongs to the native panel. The library opens in its own tab. */
-.historyNav {
-  flex: none;
-}
-#recentHistory {
-  gap: 3px;
-  font-size: 13px;
-  font-weight: 550;
-  padding: 6px 5px;
-  color: var(--sub);
-  white-space: nowrap;
-}
-#recentHistory svg {
-  width: 14px;
-  height: 14px;
-}
-#recentHistory[aria-expanded='true'] {
-  background: var(--tint);
-  color: var(--blue);
-}
-#recentHistory[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-#historyMenu {
-  position: fixed;
-  z-index: 20;
-  top: 52px;
-  right: 14px;
-  width: min(316px, calc(100vw - 28px));
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  padding: 6px;
-  box-shadow: 0 12px 34px rgb(8 28 65 / 16%);
-  max-height: calc(100dvh - 68px);
-  display: flex;
-  flex-direction: column;
-}
-#historyMenu > div:nth-child(2) {
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.recentHeading,
-#historyMenu p {
-  padding: 8px 10px;
-  color: var(--sub);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.recentHeading {
-  font-weight: 600;
-}
-.recentRow,
 .historyRow {
   display: block;
   width: 100%;
   text-align: left;
   padding: 10px 12px;
 }
-.recentRow strong,
 .historyRow strong,
-.recentRow small,
 .historyRow small,
-.historyLine span,
-.recentHeading {
+.historyLine span {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.recentRow strong,
 .historyRow strong {
   font-size: 14px;
   line-height: 1.6;
   font-weight: 560;
 }
-.recentRow strong span {
-  font-size: 11px;
-  color: var(--blue);
-  margin-right: 7px;
-}
-.recentRow[aria-current='true'],
 .historyRow[aria-current='true'] {
   background: var(--tint);
 }
-.recentRow small,
 .historyRow small {
   margin-top: 3px;
   font-variant-numeric: tabular-nums;
 }
-#allHistory {
-  color: var(--blue);
-  border-top: 1px solid var(--line);
-  margin-top: 5px;
-  padding: 10px 8px 7px;
-  border-radius: 0 0 9px 9px;
-  font-size: 13px;
-}
-#allHistory svg,
 .copyAnswer svg {
   width: 15px;
   height: 15px;
-}
-@media (max-width: 400px) {
-  header:has(.historyNav) {
-    padding-inline: 10px;
-    gap: 5px;
-  }
-  header:has(.historyNav) #options {
-    padding-inline: 3px;
-  }
-}
-@media (max-width: 345px) {
-  header:has(.historyNav) #avatar {
-    display: none;
-  }
-  header:has(.historyNav) #name {
-    font-size: 13px;
-  }
-  header:has(.historyNav) #recentHistory {
-    font-size: 12px;
-    padding-inline: 3px;
-  }
 }
 .historyPage {
   display: grid;
@@ -320,7 +226,6 @@
   padding: 10px max(16px, calc((100% - 770px) / 2)) 14px;
   text-align: center;
 }
-/* The side panel also loads this sheet for the history menu. */
 .historyPage #composer {
   display: flex;
   align-items: flex-end;

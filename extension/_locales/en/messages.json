@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Ask site-specific agents using selected text and page fields. Combine local agents with multiple configuration centers."
+    "message": "Ask site-specific agents. When you send, your provider gets your question, selected text, configured fields and recent chat."
   },
   "title": {
     "message": "Open SiteAgent"

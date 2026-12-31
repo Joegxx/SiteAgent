@@ -92,10 +92,11 @@ function responseText(r) {
   )
 }
 
-async function model({ c, post, input, history, emit }) {
+async function model({ c, post, input, history, emit, provider }) {
   const messages = [...history, { role: 'user', content: input }]
   const headers = c.stream ? { ...sse } : {}
   const body = { model: c.model, stream: c.stream }
+  if (provider && c.kind === 'openai-chat') body.provider = provider
   if (c.kind === 'openai-responses') Object.assign(body, { input: messages, store: false })
   else body.messages = messages
   if (c.kind === 'anthropic') {
@@ -337,6 +338,7 @@ export async function execute({
   stop = () => {},
   transport = fetch,
   pause = delay,
+  provider,
 }) {
   ensure(Object.hasOwn(protocols, c.kind) && Object.hasOwn(adapters, c.kind), tr('未知协议'))
   let length = 0
@@ -353,6 +355,7 @@ export async function execute({
   await adapters[c.kind]({
     c,
     post: client(c, token, transport, signal),
+    provider,
     input,
     history,
     messageId,

@@ -99,6 +99,8 @@ function install(t) {
     get: async () => structuredClone(state),
     set: async (patch) => Object.assign(state, structuredClone(patch)),
   })
+  const key = crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  t.mock.method(platform.historyStorage, 'keyFor', async () => key)
   globalThis.chrome = {
     storage: { local: store(local), session: store(session) },
     tabs: { get: async (id) => ({ id }), query: async () => [] },
@@ -137,7 +139,9 @@ test('Persistence requires opt-in, never moves previous messages and fences late
   assert(!(await save(local.historyEpoch, { persistent: false })).ok)
   const epoch = local.historyEpoch
   assert((await save(epoch)).ok)
-  assert.equal(local.threads.length, 1)
+  assert.equal(local.threads.version, 1)
+  assert.doesNotMatch(JSON.stringify(local.threads), /conversation-1|Why|Approved|digest|assistant/)
+  assert.equal((await platform.historyStorage.decode(local.threads)).length, 1)
   assert((await mode(false)).ok)
   assert.deepEqual(local.threads, [])
   assert(!(await save(epoch)).ok)
@@ -153,8 +157,9 @@ test('An interrupted chat is recovered before changing storage, then clearing in
   await save(epoch, { dialog: { turns: [{ ...turn, pending: true }] } })
   assert.equal((await mode(false)).busy, true)
   await archive({ action: 'restart' })
-  assert(local.threads[0].dialog.turns[0].error)
-  assert.equal(local.threads[0].tabId, undefined)
+  const [row] = await platform.historyStorage.decode(local.threads)
+  assert(row.dialog.turns[0].error)
+  assert.equal(row.tabId, undefined)
   await archive({ action: 'clear' })
   assert(!(await save(epoch)).ok)
   assert.deepEqual(local.threads, [])
@@ -186,13 +191,17 @@ test('After restart restore only the original rule, destination and credential, 
   }
   await save(local.historyEpoch, { recordId, meta, dialog })
   await archive({ action: 'close', tabId: 4 })
-  const saved = local.threads[0]
+  const [saved] = await platform.historyStorage.decode(local.threads)
   assert(!JSON.stringify(local).includes(secret))
   assert.doesNotMatch(JSON.stringify(saved), /do-not-save|unrelated|#other|recordId=|127\.0\.0\.1/)
   assert.deepEqual(saved.context.values, { record: '0021' })
   assert.equal(saved.dialog.sessionId, 'conversation-1')
   assert.equal(saved.key, undefined)
   assert(!JSON.stringify(saved).includes(await history.proof(recordId, secret)))
+  // A pre-encryption chat must still be bound to its original API credential after migration.
+  local.threads = [structuredClone(saved)]
+  await archive({ action: 'restart' })
+  assert.deepEqual(await platform.historyStorage.decode(local.threads), [saved])
   await assert.rejects(restore(saved, true))
   const binding = bindingKey(agent.source, agent)
   session[binding] = { token: crypto.randomUUID(), nonce: 'other' }
@@ -221,8 +230,89 @@ test('After restart restore only the original rule, destination and credential, 
   const finish = { ...next, previous: undefined, turn: { ...next.turn, pending: false } }
   assert(!(await archive({ ...finish, viewerTab: 9 })).ok)
   assert((await archive(finish)).ok)
-  assert.equal(local.threads[0].dialog.turns.length, 2)
+  assert.equal((await platform.historyStorage.decode(local.threads))[0].dialog.turns.length, 2)
   assert((await archive({ action: 'delete', id: recordId })).ok)
   assert(!(await archive(finish)).ok)
   await assert.rejects(restore(saved, true))
+})
+
+test('Legacy upgrade verifies all fields, retries failed writes and never stores a second plain copy', async (t) => {
+  const { local } = install(t)
+  const legacy = [
+    {
+      id: 'original',
+      agentName: 'Legacy',
+      context: { values: { case_id: '0007', text: '中文 🍊' } },
+      dialog: { sessionId: 'old-session', turns: [{ ...turn, answer: '旧回复'.repeat(40960) }] },
+    },
+  ]
+  Object.assign(local, { keepHistory: true, historyEpoch: 37, threads: structuredClone(legacy) })
+  assert((await platform.historyStorage.get('threads')).historyLocked)
+  const area = chrome.storage.local
+  const set = area.set
+  area.set = async () => {
+    throw Error('quota')
+  }
+  assert((await archive({ action: 'sweep' })).historyLocked)
+  assert.deepEqual(local.threads, legacy)
+  area.set = set
+  await archive({ action: 'sweep' })
+  assert.deepEqual(await platform.historyStorage.decode(local.threads), legacy)
+  assert.equal(local.historyEpoch, 37)
+  assert.equal((await archive({ action: 'load', tabId: 4, key: 'digest' })).encrypted, true)
+  const before = local.threads.iv
+  await archive({ action: 'prune' })
+  assert.notEqual(local.threads.iv, before)
+  assert.doesNotMatch(JSON.stringify(local), /old-session|旧回复|中文/)
+})
+
+test('Unreadable, unknown or invalid archives block mutation and can only be reset in settings', async (t) => {
+  const { local } = install(t)
+  await mode(true)
+  const epoch = local.historyEpoch
+  await save(epoch)
+  const original = structuredClone(local.threads)
+  const altered = (original.data[0] === 'A' ? 'B' : 'A') + original.data.slice(1)
+  for (const invalid of [
+    { ...original, data: altered },
+    { ...original, version: 2 },
+    [{ dialog: {} }],
+    null,
+  ]) {
+    local.threads = structuredClone(invalid)
+    for (const action of [
+      'load',
+      'sweep',
+      'restart',
+      'recover',
+      'prune',
+      'follow',
+      'delete',
+      'close',
+      'new',
+    ]) {
+      assert((await archive({ action, epoch })).historyLocked)
+    }
+    assert((await save(epoch)).historyLocked)
+    assert((await archive({ action: 'clear', viewerTab: 3 })).historyLocked)
+    assert.deepEqual(local.threads, invalid)
+  }
+  local.threads = original
+  assert((await archive({ action: 'load', tabId: 4, key: 'digest' })).row)
+  local.threads = { ...original, version: 2 }
+  assert((await archive({ action: 'clear' })).ok)
+  assert.deepEqual(local.threads, [])
+  assert(!(await save(epoch)).ok)
+})
+
+test('An inaccessible key store does not erase a temporary chat or enable unencrypted persistence', async (t) => {
+  const { local, session } = install(t)
+  assert((await save(0)).ok)
+  platform.historyStorage.keyFor.mock.mockImplementation(async () => {
+    throw Error('Storage denied')
+  })
+  assert((await mode(true)).historyLocked)
+  assert.equal(await usesLocalHistory(), false)
+  assert.equal(local.threads, undefined)
+  assert.equal(session.threads[0].dialog.turns[0].question, turn.question)
 })

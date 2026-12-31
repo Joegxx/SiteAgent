@@ -1,4 +1,4 @@
-import { historyPreference } from './history-menu.mjs'
+import { historyPreference, historyUnavailable } from './history-menu.mjs'
 import { tr, initPage } from './i18n.mjs'
 import { mount, tip } from './editor.mjs'
 import { platform } from './platform.mjs'
@@ -7,7 +7,7 @@ const { activeConfig } = platform
 import { sourceLabel, sameData } from './catalog.mjs'
 import { registryUI } from './registry-ui.mjs'
 import { protocols, hostAccess, bindingKey, validToken } from './connections.mjs'
-import { prefs } from './prefs.mjs'
+import { prefs, sendChord } from './prefs.mjs'
 import { showFloating, defaultRetention } from './routes.mjs'
 import { limits, byteSize, usesLocalHistory } from './threads.mjs'
 
@@ -26,7 +26,10 @@ await initPage(() => {
   return false
 }, platform.defaultLanguage)
 await platform.setupOptions?.({ tip })
-const historySetting = platform.localHistory?.optional && historyPreference($('usage'), tip)
+const modifiedEnter = $('shortcut').querySelector('[value="mod"]')
+modifiedEnter.textContent = modifiedEnter.textContent.replace('⌘ / Ctrl + Enter', sendChord())
+const historySetting =
+  platform.localHistory?.optional && historyPreference($('usage'), tip, !!platform.historyStorage)
 function navigate() {
   const page = buttons.find((b) => b.dataset.page === location.hash.slice(1))?.dataset.page || 'catalog'
   for (const b of buttons) {
@@ -79,6 +82,15 @@ function element(tag, text) {
   node.textContent = text
   return node
 }
+async function authorize(agent, token, beforeBind) {
+  const c = agent.connection
+  if (c.auth !== 'none' && !validToken(token)) throw Error(tr('请填写不含空格的个人访问密钥。'))
+  if (!(await chrome.permissions.request(hostAccess(c.url)))) throw Error(tr('未取得接口权限。'))
+  const consent = await beforeBind?.()
+  const key = bindingKey(agent.source || 'local', agent)
+  await session.set({ [key]: { token, nonce: crypto.randomUUID(), ...(consent ? { consent } : {}) } })
+  await showBindings()
+}
 async function showBindings() {
   const agents = activeConfig(profile).agents
   const saved = await session.get(agents.map((a) => bindingKey(a.source, a)))
@@ -119,7 +131,8 @@ async function showBindings() {
           : tr('请先授权此调用地址')
     item.append(element('small', status))
     const input = element('input', '')
-    if (secret) {
+    const dialog = platform.bindingDialog?.(a, authorize)
+    if (secret && !dialog) {
       input.type = 'password'
       input.autocomplete = 'off'
       input.placeholder = (c.auth === 'bearer' ? 'Bearer Token' : 'x-api-key') + tr(' · 只输入密钥值')
@@ -128,19 +141,17 @@ async function showBindings() {
     }
     const bind = element('button', saved[key] ? tr('更新授权') : tr('授权访问'))
     bind.className = 'dark'
-    bind.onclick = async () => {
-      try {
-        const token = input.value
-        if (secret && !validToken(token)) throw Error(tr('请填写不含空格的个人访问密钥。'))
-        if (!(await chrome.permissions.request(hostAccess(c.url)))) throw Error(tr('未取得接口权限。'))
-        await session.set({ [key]: { token, nonce: crypto.randomUUID() } })
-        input.value = ''
-        await showBindings()
-        tip(tr('已授权，仅本次浏览器会话有效。'))
-      } catch (e) {
-        tip(e.message)
-      }
-    }
+    bind.onclick =
+      dialog ||
+      (async () => {
+        try {
+          await authorize(a, input.value)
+          input.value = ''
+          tip(tr('已授权，仅本次浏览器会话有效。'))
+        } catch (e) {
+          tip(e.message)
+        }
+      })
     controls.append(bind)
     if (saved[key]) {
       const erase = element('button', tr('移除授权'))
@@ -231,10 +242,20 @@ $('addSite').onsubmit = async (e) => {
   }
 }
 const capKeys = ['chats', 'turns', 'kb']
+let usageRevision = 0
 async function usage() {
+  const stamp = ++usageRevision
   const keep = await usesLocalHistory()
+  if (stamp !== usageRevision) return
   if (historySetting) historySetting(keep)
-  const { threads = [] } = await (keep ? local : session).get('threads')
+  const { threads = [], historyLocked } = await (keep ? platform.historyStorage || local : session).get(
+    'threads',
+  )
+  if (stamp !== usageRevision) return
+  if (historyLocked) {
+    $('usage').textContent = historyUnavailable()
+    return
+  }
   $('usage').textContent =
     tr('当前 ') +
     threads.length +
@@ -287,11 +308,7 @@ const clear = () => chrome.runtime.sendMessage({ kind: 'history', action: 'clear
 $('clear').onclick = async () => {
   const history = (await usesLocalHistory()) ? platform.localHistory : null
   if (!confirm(history?.clearPrompt || tr('清除所有标签页中的专家对话和临时引用？'))) return
-  tip(
-    (await clear())?.ok
-      ? history?.cleared || tr('已清除本机临时对话。')
-      : tr('未能清除对话，请重试。'),
-  )
+  tip((await clear())?.ok ? history?.cleared || tr('已清除本机临时对话。') : tr('未能清除对话，请重试。'))
 }
 
 renderSettings((await local.get('preferences')).preferences)
@@ -299,6 +316,12 @@ await showProfile()
 $('workspace').hidden = false
 $('pages').hidden = false
 navigate()
+platform.setupCatalog?.({
+  tip,
+  authorize,
+  profile: () => (editor.dirty() || $('modal').open ? null : profile),
+  save: (snapshot) => change({ kind: 'local', snapshot }),
+})
 async function openRecording() {
   if (!platform.recordToEditor || $('modal').open || document.hidden) return
   const { recordedTemplate } = await session.get('recordedTemplate')

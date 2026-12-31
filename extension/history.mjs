@@ -4,7 +4,15 @@ import { icon, prefs, applyTheme, shouldSend } from './prefs.mjs'
 import { hasSecret, scrub } from './routes.mjs'
 import { sourcesChanged } from './sources.mjs'
 import { disabledReason, follow, restore } from './history-chat.mjs'
-import { element as create, msg, titleOf, stamp } from './history-menu.mjs'
+import {
+  element as create,
+  msg,
+  titleOf,
+  stamp,
+  matchesChat,
+  observeHistory,
+  historyUnavailable,
+} from './history-menu.mjs'
 import { platform } from './platform.mjs'
 
 const { localHistory, accountKey } = platform
@@ -172,19 +180,7 @@ function filters() {
 }
 function matches(row) {
   if ($('expert').value && identity(row) !== $('expert').value) return false
-  const q = $('search').value.trim().toLowerCase()
-  const hit = (text) => typeof text === 'string' && text.toLowerCase().includes(q)
-  return (
-    !q ||
-    [
-      row.title,
-      row.agentName,
-      row.business,
-      row.dialog.sessionId,
-      ...Object.values(row.context?.values || {}),
-    ].some(hit) ||
-    row.dialog.turns.some((turn) => [turn.question, turn.quote, turn.answer, turn.opening].some(hit))
-  )
+  return matchesChat(row, $('search').value.trim().toLowerCase())
 }
 function openRow(row) {
   document.body.classList.add('reading')
@@ -346,7 +342,15 @@ function update(threads = []) {
   filters()
   render()
 }
-chrome.storage.onChanged.addListener((changes, area) => {
+const storage = platform.historyStorage || chrome.storage.local
+function showHistory(threads, locked) {
+  update(threads)
+  if (locked) {
+    $('historyList').querySelector('.blank').textContent = historyUnavailable()
+    tip(historyUnavailable())
+  }
+}
+observeHistory(platform.historyStorage, (changes, area) => {
   if (
     (area === 'session' && (changes.blocked || Object.keys(changes).some((k) => k.startsWith('agent:')))) ||
     (area === 'local' && sourcesChanged(changes))
@@ -358,17 +362,17 @@ chrome.storage.onChanged.addListener((changes, area) => {
     account = changes[accountKey].newValue
     if (changes[accountKey].oldValue?.owner !== account?.owner) {
       update([])
-      chrome.storage.local.get('threads').then(({ threads }) => update(threads))
+      storage.get('threads').then(({ threads, historyLocked }) => showHistory(threads, historyLocked))
     }
   }
   if (area !== 'local') return
   if (localHistory.optional && changes.keepHistory) return location.reload()
   if (changes.preferences) applyTheme((settings = prefs(changes.preferences.newValue)))
-  if (changes.threads) update(changes.threads.newValue)
+  if (changes.threads) showHistory(changes.threads.newValue, changes.threads.historyLocked)
   if (changes.uiLanguage && !jobs.size && !drafts.size) location.reload()
 })
 await chrome.runtime.sendMessage({ kind: 'history', action: 'sweep' }).catch(() => {})
-const state = await chrome.storage.local.get(['preferences', 'threads', 'keepHistory'])
+const state = await storage.get(['preferences', 'threads', 'keepHistory'])
 applyTheme((settings = prefs(state.preferences)))
 if (location.hash) document.body.classList.add('reading')
 if (localHistory.optional && state.keepHistory !== true) {
@@ -378,4 +382,4 @@ if (localHistory.optional && state.keepHistory !== true) {
     '在“历史与隐私”中开启本机历史后，新对话会保存在当前浏览器中。',
     'Enable local history in History & privacy to keep new chats on this device.',
   )
-} else update(state.threads)
+} else showHistory(state.threads, state.historyLocked)

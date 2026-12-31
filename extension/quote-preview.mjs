@@ -23,10 +23,6 @@ export function sentQuote(quote, ref) {
 
 export function quotePreview(container, current, changed) {
   const heading = container.querySelector('small')
-  // The shared panel caps a plain quote at 108px. Keep the controls visible
-  // and scroll the selected text and excerpt separately.
-  container.style.maxHeight = 'none'
-  heading.parentElement.style.flex = '1'
   const plain = heading.textContent
   const element = (tag, css) => {
     const node = document.createElement(tag)
@@ -94,7 +90,14 @@ export function quotePreview(container, current, changed) {
       include.checked = !!ref?.include
       include.disabled = disabled
       if (excerpt.textContent !== (ref?.excerpt || '')) {
-        excerpt.textContent = ref?.excerpt || ''
+        const text = ref?.excerpt || ''
+        const [before, quote, after] = text.split(/(【[^】]+】)(.*)/)
+        excerpt.textContent = before
+        if (quote) {
+          const mark = document.createElement('mark')
+          mark.textContent = quote
+          excerpt.append(mark, after)
+        }
         expand(false)
       }
     },

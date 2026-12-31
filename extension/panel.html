@@ -7,26 +7,29 @@
     <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="panel.css" />
   </head>
-  <body>
+  <body class="panel">
     <header>
-      <span id="avatar" class="avatar"></span>
-      <div class="identity">
-        <strong id="name">本站专家</strong>
-        <label id="picker" hidden
-          ><select id="agent" aria-label="切换本站专家"></select
-          ><span id="chevron"></span
-        ></label>
+      <div class="toolbar">
+        <strong id="brand" hidden><img src="bridge.svg" alt="" /></strong>
+        <button id="choose" disabled>
+          <span id="avatar" class="avatar"></span>
+          <strong id="name">本站专家</strong>
+          <span id="chevron"></span>
+        </button>
+        <button id="options" class="icon" aria-label="偏好设置" title="偏好设置"></button>
+        <button id="fresh" class="icon" aria-label="新对话" title="新对话" disabled></button>
       </div>
-      <button id="options" aria-label="插件选项" title="插件选项">选项</button>
-      <button id="fresh" class="icon" aria-label="新对话" title="新对话" disabled></button>
+      <div id="picker" hidden>
+        <select id="agent" aria-label="切换本站专家" hidden></select>
+        <nav id="roster" class="segments" aria-label="切换本站专家" hidden></nav>
+      </div>
     </header>
     <main id="stream">
       <section id="welcome" hidden>
-        <div id="hero" class="avatar"></div>
         <h1 id="headline"></h1>
         <p id="intro"></p>
-        <p id="greeting"></p>
         <div id="questions"></div>
+        <section id="last" hidden></section>
       </section>
       <section id="empty" hidden>
         <img src="bridge.svg" alt="" />
@@ -36,17 +39,23 @@
       </section>
       <div id="messages" role="log" aria-label="对话历史" aria-live="polite"></div>
     </main>
+    <button id="latest" hidden>回到最新回复</button>
     <footer>
-      <div id="target"></div>
-      <p id="status" role="status" hidden></p>
-      <details id="pageData" hidden>
-        <summary><span id="toggle"></span>页面参数 <span id="count"></span></summary>
-        <dl id="pageFields"></dl>
-      </details>
-      <details id="opening" hidden>
-        <summary>首轮提示词</summary>
-        <div id="openingText"></div>
-      </details>
+      <div id="context">
+        <details id="destination" hidden>
+          <summary title="发送范围"><span id="target"></span><span id="expand"></span></summary>
+          <div id="source"></div>
+        </details>
+        <p id="status" role="status" hidden></p>
+        <details id="pageData" hidden>
+          <summary><span id="file"></span>页面参数 <span id="count"></span><span id="toggle"></span></summary>
+          <dl id="pageFields"></dl>
+        </details>
+        <details id="opening" hidden>
+          <summary>首轮提示词<span id="fold"></span></summary>
+          <div id="openingText"></div>
+        </details>
+      </div>
       <div id="composer">
         <div id="quote" hidden>
           <div>

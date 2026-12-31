@@ -10,6 +10,12 @@ SiteAgent is a Chrome extension that connects a website to the AI agents you cho
 
 ![Choose a site template, map page fields and preview a first-turn prompt](docs/demo.gif)
 
+## 0.8.1 · Encrypted local history
+
+If history is enabled, the upgrade encrypts the entire archive on this device with AES-256-GCM. Chrome stores a separate non-extractable key in the extension's IndexedDB for this profile. Update the same extension in the same profile, preserving its ID. For unpacked builds, replace the files in the original folder and reload. Avoid uninstalling or opening the archive with an older version.
+
+Migration checks that the encrypted snapshot can be read before replacing legacy data. A failed migration may leave the original in plain text. If history is unavailable, check free storage and restart Chrome before clearing anything. Resetting history deletes saved chats. Losing the key can make them unrecoverable. Settings, configuration snapshots and exported files are outside this encryption.
+
 ## 0.8.0 · Local chat history and conditional URL fields
 
 **Find a previous conversation** in **Preferences → History & privacy → Keep chat history in this browser**. Once enabled, the side panel’s History menu opens a searchable archive across tabs and restarts. Search by question, answer, session ID or a saved field, and filter by agent. Opening a transcript makes no agent request. A follow-up uses the original fields after checking the rule, destination and authorization. Reauthorize protected endpoints with the same key after a restart. If the rule, destination or key no longer matches, the transcript stays read-only.
@@ -37,7 +43,7 @@ Use a test URL and the sample in Options. Select either `0042` in the JSON sampl
 
 ## Try it in Chrome
 
-1. Open `chrome://extensions` in Chrome 116 or newer. Enable Developer mode, choose **Load unpacked** and select the [extension](extension/) directory or the extracted extension ZIP containing `manifest.json`. No build is required.
+1. Open `chrome://extensions` in Chrome 116 or newer. Enable Developer mode, choose **Load unpacked** and select the [extension](extension/) directory or the extracted extension ZIP containing `manifest.json`. No build is required. If you have no local model, you can [add a free model](#add-a-free-model).
 2. Right-click the SiteAgent icon, open **Options → Agents** and edit the sample assistant. Enter a protocol, full request URL, model if applicable, and authentication method. The example uses `http://127.0.0.1:11434/v1/chat/completions` with `qwen3:8b`. Provide a compatible service or replace the example.
 3. **Save** updates the draft. **Save locally** applies it. Under **Connections**, verify the endpoint and supply your personal key if required. Enter the token alone for Bearer authentication.
 4. On a regular web page, select text and choose **Ask SiteAgent** from the context menu, or click the toolbar icon. Check the quote, fields and prompt, then send. Use **+** to start over.
@@ -46,6 +52,22 @@ Use a test URL and the sample in Options. Select either `0042` in the JSON sampl
 The extension and configuration center support English and Simplified Chinese. Each defaults to the browser language and stores its own choice. Save drafts before switching. The configuration center may ask you to sign in again. Saved agent names, prompts, rules and answers are preserved in their original language.
 
 ![Local options and rule preview](docs/local.png)
+
+### Add a free model
+
+1. Open **Try a free model** in the first-run panel or in **Options**. Confirm the suggested region or change it. This suggestion uses your browser’s time zone or locale on the device. There is no IP lookup.
+2. Select a model and local site rule. Wildcards may cover many sites. Only enabled rules with an existing agent and no page parameters, structured selections or opening prompts are offered. Your current default stays in place.
+3. Check the recipients, privacy policies, service terms, price and eligibility for your region and use. Supply your own key, consent to the described transfer and choose **Add and authorize**. Setup sends no test prompt. Changing regions or models clears the pending key and consent. Renew or remove the session grant under **Connections**.
+4. Return to a matching site, open the panel and choose the new agent. Review the recipient and quote before sending. You can add other routes from a free agent's welcome view. Grants and chats stay separate. Failure never triggers a retry in another region or on a paid model.
+
+| Region | Model and provider | Pricing and privacy |
+| --- | --- | --- |
+| Mainland China | SiliconFlow China · `THUDM/GLM-Z1-9B-0414` | [API key](https://cloud.siliconflow.cn/account/ak) · [Identity verification and limits](https://docs.siliconflow.cn/docs/userguide/faqs/rate-limit-and-upgradation) · [Pricing](https://www.siliconflow.cn/pricing) · [Privacy](https://docs.siliconflow.cn/docs/legals/privacy-policy) · [Terms](https://docs.siliconflow.cn/docs/legals/terms-of-service) |
+| Other supported regions | OpenRouter · [GLM-5.3 / Decart](https://openrouter.ai/provider/decart), [INTELLECT-4 / Prime Intellect](https://openrouter.ai/provider/primeintellect), [Flint 1.1 / Recursive](https://openrouter.ai/provider/recursive) | [API key](https://openrouter.ai/settings/keys) · [Free routes](https://openrouter.ai/docs/guides/routing/model-variants/free) · [Privacy](https://openrouter.ai/privacy) · [Terms](https://openrouter.ai/terms) |
+
+The services process questions, quotes, recent turns and applicable prompts and fields. Send only material you can share publicly. Never send customer data, private messages, internal pages, secrets or private code. SiliconFlow logs usage metadata. Leave enhanced diagnostics off. Check current pricing before enabling the service as SiteAgent cannot enforce a price ceiling there. OpenRouter presets pin the `:free` model and provider, disable fallbacks, cap input, output and request prices at zero, and deny provider data collection. GLM-5.3 also requires zero routine retention. Requests can fail when no route qualifies. Keep content logging and paid extras off. Abuse checks and legal exceptions can still apply. [Routing policies](https://openrouter.ai/docs/guides/routing/provider-selection) · [Retention](https://openrouter.ai/docs/guides/features/zdr)
+
+SiteAgent provides no model weights, shared keys or credits. The shortcut is for eligible adults aged 18+. Model licenses and hosted service terms apply separately. Commercial use, availability and free capacity depend on current terms. Check the recipient, grant and pricing again if you edit the model ID or endpoint. [Privacy details](docs/privacy.html) · [Store submission checklist](docs/chrome-web-store.md)
 
 ## Walkthrough with no model account
 

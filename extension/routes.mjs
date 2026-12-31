@@ -97,7 +97,7 @@ export function validate(config) {
       const u = a.ui
       fields(u, ['icon', 'summary', 'greeting', 'questions', 'multiTurn', 'collapsed'])
       assert(
-        ['chat', 'code', 'pulse', 'compass'].includes(u.icon) &&
+        ['chat', 'code', 'pulse', 'compass', 'database', 'bot'].includes(u.icon) &&
           typeof u.multiTurn === 'boolean' &&
           typeof u.collapsed === 'boolean',
         tr('请核对图标和对话选项'),

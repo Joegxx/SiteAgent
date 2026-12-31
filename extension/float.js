@@ -59,7 +59,7 @@
   function icon(doc) {
     const ns = 'http://www.w3.org/2000/svg'
     const svg = doc.createElementNS(ns, 'svg')
-    svg.setAttribute('viewBox', '0 0 64 64')
+    svg.setAttribute('viewBox', '0 0 32 32')
     svg.setAttribute('width', '32')
     svg.setAttribute('height', '32')
     svg.setAttribute('aria-hidden', 'true')
@@ -68,7 +68,7 @@
     mark.setAttribute('fill-rule', 'evenodd')
     mark.setAttribute(
       'd',
-      'M26 13h12a16 16 0 0 1 16 16v2a16 16 0 0 1-16 16h-8l-11 7q-2 1-2-1.5v-8A16 16 0 0 1 10 31v-2a16 16 0 0 1 16-16Zm6 4c-1.8 8.6-4.4 11.2-13 13 8.6 1.8 11.2 4.4 13 13 1.8-8.6 4.4-11.2 13-13-8.6-1.8-11.2-4.4-13-13Z',
+      'M13 5.5h6a8.5 8.5 0 0 1 8.5 8.5v1.5A8.5 8.5 0 0 1 19 24h-3.3q-.7 0-1.3.35l-4.6 2.7Q8 28.1 8 26v-2.5q0-.9-.65-1.65A8.5 8.5 0 0 1 4.5 15.5V14A8.5 8.5 0 0 1 13 5.5ZM9.2 13.65a1.8 1.8 0 0 1 3.6 0v2.2a1.8 1.8 0 0 1-3.6 0ZM19.59 10.2Q20 8.94 20.41 10.2C21.14 12.78 21.97 13.61 24.55 14.34Q25.81 14.75 24.55 15.16C21.97 15.89 21.14 16.72 20.41 19.3Q20 20.56 19.59 19.3C18.86 16.72 18.03 15.89 15.45 15.16Q14.19 14.75 15.45 14.34C18.03 13.61 18.86 12.78 19.59 10.2Z',
     )
     svg.append(mark)
     return svg
@@ -126,7 +126,7 @@
     button.title = allowed.title || allowed
     button.setAttribute('aria-label', button.title)
     button.style.cssText =
-      'all:initial;cursor:pointer;display:grid;place-items:center;box-sizing:border-box;width:36px;height:36px;background:linear-gradient(140deg,#388bff 0%,#2262f6 54%,#3045df 100%);border-radius:12px;border:2px solid white;box-shadow:0 2px 5px #0e2c752e,0 6px 15px #295def38;transition:transform .13s ease'
+      'all:initial;cursor:pointer;display:grid;place-items:center;box-sizing:border-box;width:36px;height:36px;background:linear-gradient(135deg,#2787ff 0%,#1865fa 57%,#2849e8 100%);border-radius:12px;border:2px solid white;box-shadow:0 2px 5px #0e2c752e,0 6px 15px #295def38;transition:transform .13s ease'
     button.append(icon(doc))
     button.onmouseenter = () => (button.style.transform = 'translateY(-2px) scale(1.06)')
     button.onmouseleave = () => (button.style.transform = '')
