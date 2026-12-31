@@ -1,0 +1,81 @@
+README.md
+  s_1077c9f9d581c6::t_683c095f1ae0df 13-18,46,56-71
+README.zh-CN.md
+  s_1077c9f9d581c6::t_d31c4956ac11e6 11-16,44,52-67
+docs/chrome-web-store.md
+  s_1077c9f9d581c6::t_50231a9a0451ed 1-67
+extension/_locales/en/messages.json
+  s_1077c9f9d581c6::t_d3690bf2549721 3
+extension/_locales/zh_CN/messages.json
+  s_1077c9f9d581c6::t_c3b7991b76f816 3
+extension/bridge.svg
+  s_1077c9f9d581c6::t_f86aae856618b7 1
+extension/common-en.mjs
+  s_1077c9f9d581c6::t_a07b3d4fbed3e9 2-5,371
+extension/editor.mjs
+  s_1077c9f9d581c6::t_be67c15fb68416 978,982-983
+extension/float.js
+  s_1077c9f9d581c6::t_3fa861f576c9ff 62,71,129
+extension/free-models.mjs
+  s_1077c9f9d581c6::t_d15efbb4a7c493 1-66
+extension/history-menu.mjs
+  s_1077c9f9d581c6::t_ae1920c5c9dbbc 18-32,53-130,132-149,151-153,155,158-174,177-178,180,182-189,193-196,198-226,229-262,264-272,274-283,287,305-309,336
+extension/history.css
+  s_1077c9f9d581c6::t_5ffb01dc617522 9
+extension/history.mjs
+  s_1077c9f9d581c6::t_dc456d89e3c3c2 7-15,183,345-353,365,371,375,385
+extension/manifest.json
+  s_1077c9f9d581c6::t_4d172a4ef2fb86 5,20-26
+extension/options.css
+  s_1077c9f9d581c6::t_9ebb4f6fd7dead 18-19
+extension/options.mjs
+  s_1077c9f9d581c6::t_15f1df6171032a 1,10,29-32,85-93,134-135,144-154,245,247,249,251-258,311,319-324
+extension/panel.css
+  s_1077c9f9d581c6::t_07c18e492c5ae6 5,7-33,36,38-47,51-54,56-63,65-66,68-69,71,73-74,76-77,79,81,84-85,87-100,102-108,110-112,114-118,120-123,125-175,177,179,182-183,186-188,191-193,196-197,201,203,205-209,211-214,216,218-224,226-273,276-277,280,282-309,312,317,322,328,436,438-441,444-453,456-459,461,463-468,471-472,474-475,477-478,481-482,484-493,499,506-517,520-526,529,535-541,543,546,550,554-555,558-562,566-569,580-582,593-594,597-598,611-615,617-646,648-762,765-768,770-772,774-775,778-785,787-800,803,805-807,810-840
+extension/panel.html
+  s_1077c9f9d581c6::t_7f395556355212 10,12-24,32,42,44-58
+extension/panel.mjs
+  s_1077c9f9d581c6::t_f652b7ab972583 21-22,35-37,53-58,65-196,217-222,224-232,247,255-262,267-274,293,301-303,323,326,333,335-336,340-341,349-350,352,354,357-361,370,373,376-377,383-388,390-391,394-396,412,418-426,471,503,514,526,539,608,862,899,919,935,994-995,1019,1043,1052,1054,1073
+extension/platform.mjs
+  s_1077c9f9d581c6::t_c3cb710d08312c 1-64
+extension/prefs.mjs
+  s_1077c9f9d581c6::t_25558c77e57cef 6,15-19,24,32-61,64-65,69,73-74,77-78
+extension/protocols.mjs
+  s_1077c9f9d581c6::t_4204c97ef32c3f 95,99,341,358
+extension/quote-preview.mjs
+  s_1077c9f9d581c6::t_0706f47c159eb9 93-100
+extension/routes.mjs
+  s_1077c9f9d581c6::t_23b1617e581203 100
+extension/sources.mjs
+  s_1077c9f9d581c6::t_c039123449e0a2 9-10
+extension/standard-platform.mjs
+  s_1077c9f9d581c6::t_2eb4f926406491 28-30,51,54-57
+extension/starter.css
+  s_1077c9f9d581c6::t_34cd9435e4d81a 1-95
+extension/starter.mjs
+  s_1077c9f9d581c6::t_600974045c2139 1-311
+extension/theme.css
+  s_1077c9f9d581c6::t_34b01961d10740 61-63,128-146
+extension/threads.mjs
+  s_1077c9f9d581c6::t_fff3bf571d0820 81-83,93-99,112-119,121-127,177
+extension/vault.mjs
+  s_1077c9f9d581c6::t_ef138fc1c40e6f 1-117
+package.json
+  s_1077c9f9d581c6::t_ccb92e9a7e445f 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "6ee594ff9109dc8db1e0d5314911720f44ead48a",
+  "prompts": {},
+  "sessions": {
+    "s_1077c9f9d581c6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2caa4-4729-7b72-b4d5-ace045aa436d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Joegxx <30525221+Joegxx@users.noreply.github.com>"
+    }
+  }
+}
