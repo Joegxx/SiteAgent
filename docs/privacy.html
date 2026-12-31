@@ -24,6 +24,10 @@
     h1{font-size:clamp(32px,5.5vw,44px);letter-spacing:-.025em;margin:8px 0 22px}
     h2{font-size:22px;margin:32px 0 9px}
     p{margin:8px 0 14px}
+    h3{font-size:17px;margin:20px 0 8px}
+    ul{padding-left:1.4em}
+    li{margin:10px 0}
+    [lang="zh-CN"] li{line-height:1.85}
     .label{color:#51678b;font-size:14px;font-weight:600;letter-spacing:.04em}
     .lead{background:#eef5ff;border-left:4px solid #245ce3;border-radius:0 10px 10px 0;padding:17px 20px;font-size:18px}
     code{font-size:.88em;overflow-wrap:anywhere}
@@ -35,7 +39,7 @@
 <main>
   <nav aria-label="Language"><b><a href="https://github.com/Joegxx/SiteAgent">SiteAgent</a></b><a href="#en" lang="en">English</a><a href="#zh" lang="zh-CN">简体中文</a></nav>
   <section id="en" lang="en">
-    <div class="label">SiteAgent for Chrome · 0.8.0 · Updated December 29, 2026</div>
+    <div class="label">SiteAgent for Chrome · 0.8.1 · Updated December 31, 2026</div>
     <h1>Privacy policy</h1>
     <p class="lead">You choose which AI service receives your questions. Check the destination, quote and page fields in the side panel before you send. Opening the panel alone does not send a question.</p>
 
@@ -45,6 +49,15 @@
 
     <p>While the panel is open, rules can watch specified elements for changes. A quote can include a short nearby excerpt only if you select that option for the current send. Approved HTTPS templates can attach field paths, active menu labels, mapped columns from the same row or a record number to a selection, including a record number from an eligible same-origin embedded page. Review these fields before sending. The recorder keeps only selectors and a site name in session storage when you open the editor. It never saves page text or clicks.</p>
     <h2>Who receives a request</h2>
+    <h3>Optional free routes</h3>
+    <p>The setup dialog suggests a region using the browser time zone or locale on your device. It does not call a location service, look up your IP address, request GPS access or send the suggestion to a model. Confirm or change it yourself. The selected agent and site rule are saved locally. The suggested region is not saved separately. Choosing a route sends no test question and leaves the current default in place.</p>
+    <p>Read the applicable terms and privacy policies before authorizing. The shortcut is for eligible adults aged 18+. On first authorization and renewal you must expressly agree to share data with the displayed services. Changing the region or model clears the pending key and consent. The session contains a consent revision tied to the service, agent, model and exact endpoint. Removing authorization in Connections deletes that key and approval from this session. Revoke the key at the provider to invalidate it there.</p>
+    <ul>
+      <li><strong>Mainland China.</strong> GLM-Z1-9B requests go directly to <a href="https://docs.siliconflow.cn/docs/legals/privacy-policy">SiliconFlow China</a> using your SiliconFlow API key. Its policy describes request metadata logs, safety checks and optional content retention when enhanced diagnostics is enabled. Keep enhanced diagnostics off. See <a href="https://docs.siliconflow.cn/docs/legals/terms-of-service">SiliconFlow terms</a> and <a href="https://www.siliconflow.cn/pricing">current pricing</a>.</li>
+      <li><strong>Other supported regions.</strong> <a href="https://openrouter.ai/privacy">OpenRouter</a> receives your OpenRouter API key and routes the chat to the selected provider. GLM-5.3 uses <a href="https://cogito.decart.ai/legal/privacy">Decart</a>, INTELLECT-4 uses <a href="https://www.primeintellect.ai/privacy-policy">Prime Intellect</a>, and Flint 1.1 uses <a href="https://recursive.com/legal/privacy-policy">Recursive</a>. Presets deny provider data collection, pin a free model and a single provider, and disable fallbacks. GLM-5.3 also requests zero routine retention. Check <a href="https://openrouter.ai/terms">OpenRouter terms</a>, <a href="https://openrouter.ai/docs/guides/features/zdr">retention exceptions</a> and the selected provider’s terms. Turn off account-level content logging, training opt-ins and paid add-ons.</li>
+    </ul>
+    <p>When you choose an agent and send, the services above process the request described below to generate a reply. Use only public material. Services may process data outside your country and may keep operational or safety records or comply with legal requests. We do not send a failed request to another region or switch to a paid fallback. If the service is unavailable or you cannot accept its policies, leave it disabled. Following a policy or account link opens that service in your browser.</p>
+    <h3>Agent and configuration requests</h3>
     <p>Sending a question contacts the agent endpoint you configured or authorized. The request may include your question, selected text, mapped values, fixed fields, task instructions and a first-turn prompt. Depending on the protocol, follow-ups may include up to six recent exchanges, or conversation, message and task identifiers. Some protocols use a generated user identifier for the conversation. The extension does not automatically attach the entire page or full page URL.</p>
     <p>If you enable a configuration source, SiteAgent contacts that service to read its settings. It can check on startup, when you open the extension, about once an hour and when you request a sync. These requests use the configuration identifiers and any authentication or headers you supplied. Configuration sync does not send your questions or page selections to the configuration service. A service you use for both roles also receives the requests you send to it as an agent.</p>
     <p>Authentication details or signatures go to the corresponding service as its protocol requires. Remote services use HTTPS. HTTP service connections are limited to <code>localhost</code> and <code>127.0.0.1</code>. Like other network services, the services you contact can receive connection metadata such as an IP address and request time. Check their privacy and retention policies before sending private material. The extension has no built-in analytics service and sends no copy of your chat to the publisher.</p>
@@ -53,7 +66,12 @@
     <p>Local extension storage keeps your rules, prompts, agent and source settings, cached configurations, sync status and preferences across restarts. They remain until you change or remove them or remove the extension. Keep secrets out of prompts and rules. Exported configurations and templates may contain site names, instructions and field mappings. Review them before sharing and delete exported files separately.</p>
     <p>Browser session storage holds personal agent keys, configuration credentials and temporary conversations. By default, chat retention is limited to 10 conversations, 20 turns per conversation and 1,024 KB in total. Settings may change these limits. Closing a tab clears its temporary conversations. Restarting Chrome or reloading the extension clears session storage.</p>
 
-    <p>Saving chat history is optional and off by default. If you opt in, new chats stay in local extension storage after Chrome closes. A record may include messages, quotes, prompts, approved fields, a matched host and path, timestamps, message and conversation IDs, and a per-chat digest for checking the original authorization. Your personal key remains in session storage. Anyone with access to this Chrome profile can read saved chats. Viewing a record does not contact the agent. Sending a follow-up uses the original destination, saved context and current authorization.</p>
+    <p>Saving chat history is optional and off by default. If you opt in, new chats stay in local extension storage after Chrome closes. A record may include messages, quotes, prompts, approved fields, a matched host and path, timestamps, message and conversation IDs, and a per-chat digest for checking the original authorization. Your personal API key remains in session storage. Viewing a record does not contact the agent. Sending a follow-up uses the original destination, saved context and current authorization.</p>
+
+    <h3>How saved chats are protected</h3>
+    <p>Starting with version 0.8.1, SiteAgent encrypts the complete saved chat archive on your device using AES-256-GCM. The extension keeps a separate, non-extractable encryption key in its IndexedDB database in this Chrome profile. SiteAgent does not upload the key or archive for backup. The key can remain in the profile after you clear chats. This protection covers saved chats only. Settings, site rules, configuration snapshots and exported files are outside this encryption.</p>
+    <p>Earlier versions may have stored history in plain text. If history is enabled, the updated extension automatically encrypts and verifies those records before replacing them. After updating an unpacked copy in place, reload it on the Chrome extensions page. Keep the same extension ID and browser profile. If migration fails, the previous data may still be in plain text. If the archive cannot be opened, the extension stops writing to it. Retry in the original profile before clearing data. Losing the local key or deleting extension data can make saved chats permanently unreadable.</p>
+    <p>Restarting Chrome normally preserves the archive and its encryption key. Services that require a personal API key still require you to authorize again with the original key. Encryption does not prevent someone using the same Chrome profile from opening your chats. On a shared profile, leave history off.</p>
     <p>Approved rules can use a named query parameter when a page element is absent and a configured condition matches. The rule must specify the exact HTTPS paths, field and approved destinations.</p>
     <h2>Your controls</h2>
     <p>Use Preferences → Clear chats to delete conversations or remove a saved chat from History. Turning history on clears temporary chats. Turning it off deletes saved chats. Lower limits can remove older records. You can also reduce retention, turn off the selection button, block sites with rules, remove an agent authorization or disconnect a configuration source. Manage site access in Chrome’s extension settings. Clearing local data does not erase records a remote service retains. For those records, contact the service operator.</p>
@@ -66,7 +84,7 @@
   </section>
 
   <section id="zh" lang="zh-CN">
-    <div class="label">SiteAgent Chrome 扩展 · 0.8.0 · 更新于 2026 年 12 月 29 日</div>
+    <div class="label">SiteAgent Chrome 扩展 · 0.8.1 · 更新于 2026 年 12 月 31 日</div>
     <h1>隐私政策</h1>
     <p class="lead">你决定由哪个 AI 服务接收问题。发送前，请在侧栏检查目标、引用和页面参数。仅打开侧栏不会向 AI 服务提交问题。</p>
 
@@ -76,6 +94,15 @@
 
     <p>仅在侧栏打开时，规则可监听指定元素的变化。主动勾选附带来源后，本轮请求才会附加预览的附近段落。 经配置的 HTTPS 提取模板可随选文附加字段路径、菜单、同行指定列或同条记录编号，也支持受限的同源内嵌页编号。发送前请核对字段。录制器打开编辑器时仅在会话存储中暂存站点域名和结构配置，不保存页面正文及点击记录。</p>
     <h2>哪些服务会收到数据</h2>
+    <h3>可选的免费线路</h3>
+    <p>添加模型时，扩展根据浏览器时区或语言地区设置在本机预选服务地区。不会查询 IP 所在地、请求 GPS 定位或向模型发送地区建议。请自行确认或修改。扩展在本机保存选定的专家和站点规则，不单独保存推测的地区。选择线路不会发送测试问题，也不会更改当前默认专家。</p>
+    <p>免费入口面向符合服务条件的成年人（18 岁及以上）。请先阅读对应服务的隐私政策和条款。首次授权和重新授权都需要主动同意向列明的服务传输数据。更换地区或模型会清空待提交的密钥和勾选状态。会话中的同意记录与服务、专家、模型和精确接口地址关联。在「连接与凭据」移除授权会清除本次会话的密钥和同意记录。若要让密钥本身失效，请在签发平台撤销。</p>
+    <ul>
+      <li><strong>中国大陆。</strong>GLM-Z1-9B 直接使用你的硅基流动密钥访问<a href="https://docs.siliconflow.cn/docs/legals/privacy-policy">硅基流动中国站</a>。平台记录请求元数据并进行安全审核。开启增强诊断会留存请求、回复等内容，建议保持关闭。请查阅<a href="https://docs.siliconflow.cn/docs/legals/terms-of-service">平台服务条款</a>和<a href="https://www.siliconflow.cn/pricing">当前价格</a>。</li>
+      <li><strong>其他受支持的国家或地区。</strong><a href="https://openrouter.ai/privacy">OpenRouter</a> 接收你的 OpenRouter 密钥，并将对话交给所选提供方。GLM-5.3 由 <a href="https://cogito.decart.ai/legal/privacy">Decart</a> 处理，INTELLECT-4 由 <a href="https://www.primeintellect.ai/privacy-policy">Prime Intellect</a> 处理，Flint 1.1 由 <a href="https://recursive.com/legal/privacy-policy">Recursive</a> 处理。预设限定免费型号与单一上游，要求排除收集数据的服务商并关闭备用线路。GLM-5.3 另要求零常规留存。请核对 <a href="https://openrouter.ai/terms">OpenRouter 条款</a>、<a href="https://openrouter.ai/docs/guides/features/zdr">留存例外</a>和上游条款，并关闭账号级内容日志、训练授权及付费附加功能。</li>
+    </ul>
+    <p>你选择专家并发送后，上述服务会处理下文所列的请求数据以生成回复。请只提交可以公开的材料。数据可能在你所在地以外处理，服务商可能保留必要的运行日志、安全审查或法定记录。请求失败不会跨地区重发，也不会改用付费型号。当地不支持服务或你不接受相关条款时，请勿启用。点击协议或账号链接时，浏览器会打开对应服务的网站。</p>
+    <h3>对话与配置请求</h3>
     <p>发送问题时，扩展直接访问你配置或授权的助手接口。请求可包含问题、引用选文、映射字段、固定值、任务说明和首轮提示词。追问时，根据协议还可能携带最近最多六轮完整问答，或会话、消息及任务标识。部分协议会为对话生成用户标识。扩展不会自动附加整页正文或完整网址。</p>
     <p>启用配置来源后，扩展会访问对应服务读取设置。扩展可在启动、打开界面、每小时定时检查以及你手动同步时检查配置。请求包含配置项标识，以及你为该来源指定的认证信息或请求头。配置同步不会把问题或选文发给配置中心。如果同一服务也被配置为助手，它会收到你发往该助手的请求。</p>
     <p>所需的凭据或签名随请求发往对应的服务。远程服务使用 HTTPS，只有 <code>localhost</code> 和 <code>127.0.0.1</code> 上的服务允许使用 HTTP。服务方还可能收到 IP 地址、请求时间等连接信息。提交私人内容前，请先了解服务方的隐私政策和保留规则。扩展未内置统计服务，也不会额外把对话副本发送给发布者。</p>
@@ -84,7 +111,12 @@
     <p>扩展在本机持久保存规则、提示词、助手和来源设置、配置快照、同步状态及个人偏好。这些信息会保留到你更改、移除相应内容或卸载扩展。请勿把密钥写进规则或提示词。导出的配置和模板可能包含站点名称、指令和字段映射，分享前请检查，导出文件需要单独删除。</p>
     <p>个人助手密钥、配置中心凭据和临时对话使用浏览器会话存储。默认最多保留 10 个对话、每个对话 20 轮，总计 1,024 KB。实际限制取决于配置。关闭标签页会清理该页的临时对话。重启浏览器或重新加载扩展会清空会话存储。</p>
 
-    <p>本机历史默认关闭。开启后，新对话将保存在扩展的本机存储中，关闭浏览器后仍保留。记录可能包含问答、引用、提示词、获准读取的页面字段、匹配站点和路径、时间、消息及会话标识，以及逐条会话生成的授权校验摘要。个人密钥仍只保存在会话存储中。能使用此 Chrome 个人资料的人也能查看历史。打开记录不会请求助手，发送追问时会使用原目标、原上下文和当前授权。</p>
+    <p>本机历史默认关闭。开启后，新对话将保存在扩展的本机存储中，关闭浏览器后仍保留。记录可能包含问答、引用、提示词、获准读取的页面字段、匹配站点和路径、时间、消息及会话标识，以及逐条会话生成的授权校验摘要。个人 API 密钥仍只保存在会话存储中。打开记录不会请求助手，发送追问时会使用原目标、原上下文和当前授权。</p>
+
+    <h3>如何保护已保存的对话</h3>
+    <p>从 0.8.1 版起，SiteAgent 使用 AES-256-GCM 在本机加密整份历史记录。扩展在当前 Chrome 个人资料的 IndexedDB 中单独保存不可导出的加密密钥。扩展不会将这把密钥或历史记录上传备份。清空对话后，加密密钥仍可能保留在此个人资料中。加密范围仅限本机对话历史，设置、站点规则、配置快照和导出文件不在此范围内。</p>
+    <p>旧版可能以明文保存历史。若已开启本机历史，升级时扩展会自动加密旧记录，解密校验通过后才替换原记录。若使用解压版，请在原目录更新并在 Chrome 扩展管理页重新加载，保留原扩展 ID 和个人资料。迁移失败时，原数据可能仍是明文。无法读取历史时，扩展会暂停写入。请先用原个人资料重试，谨慎清理数据。丢失本机加密密钥或删除扩展数据可能导致历史永久无法恢复。</p>
+    <p>正常重启 Chrome 会保留历史及加密密钥。若服务需要个人 API 密钥，重启后仍需用原 API 密钥重新授权。共用同一 Chrome 个人资料的人仍能打开对话，建议在共用的个人资料中关闭本机历史。</p>
     <p>对于已授权的精确 HTTPS 路径，规则可以指定在页面元素不存在且条件匹配时读取某个网址查询参数。规则需要明确指定字段和接收目标。</p>
     <h2>如何管理和删除数据</h2>
     <p>在「偏好设置」中点击「清除对话」可清空对话，也可以在历史页单独删除某条记录。开启本机历史会清空临时对话，关闭会删除已存的本机历史，降低保留上限会清理较早的记录。你也可以降低保留上限、关闭划词按钮、设置禁止调用的网站、移除助手授权或断开配置来源。在 Chrome 的扩展管理页可以调整网站访问权限。清理本机数据不会删除远程服务已保存的记录。如需处理远程记录，请联系对应服务方。</p>
